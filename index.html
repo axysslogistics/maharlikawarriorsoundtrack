@@ -142,6 +142,7 @@ nav .links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;whi
 .list .pr{color:var(--mute);font-size:15px}
 .list .add{background:var(--fire);color:#fff;padding:8px 16px}
 .list .add.in{background:var(--line);color:var(--ink)}
+.list li.now{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .sample{font-size:13px;color:var(--mute);margin-top:10px}
 @media(max-width:560px){.list li{grid-template-columns:44px minmax(0,1fr) auto}.list .pr{display:none}}
 </style>
@@ -308,16 +309,21 @@ function add(id){if(cart.includes('album')){toast('The full album is already in 
   else toast('Already in your cart');
   render()}
 let audio=null,cur=null;
+const player=new Audio();player.preload='auto';
 document.querySelectorAll('[data-play]').forEach(b=>b.dataset.lbl=b.textContent);
-function mark(id,on){document.querySelectorAll(`[data-play="${id}"]`).forEach(b=>{b.textContent=on?(b.classList.contains('play')?'❚❚':'❚❚ Pause preview'):b.dataset.lbl})}
-function stop(){if(audio){audio.pause();audio=null}if(cur){mark(cur,false);cur=null}}
+function mark(id,on){document.querySelectorAll(`[data-play="${id}"]`).forEach(b=>{b.textContent=on?(b.classList.contains('play')?'❚❚':'❚❚ Pause preview'):b.dataset.lbl;const li=b.closest('#list li');if(li)li.classList.toggle('now',on)})}
+function stop(){if(audio){player.pause();audio=null}if(cur){mark(cur,false);cur=null}}
+function nextWithPreview(id){const i=songs.findIndex(x=>x.id===id);for(let k=1;k<=songs.length;k++){const c=songs[(i+k)%songs.length];if(c.src)return c}return null}
+function start(s,auto){
+  if(typeof tr!=='undefined')tr.pause();
+  player.src=s.src;audio=player;cur=s.id;mark(s.id,true);
+  if(auto)toast('Now playing: '+s.title);
+  player.play().catch(()=>{stop();if(!auto)toast('Tap again to play')})}
+player.addEventListener('ended',()=>{const id=cur;stop();const n=id&&nextWithPreview(id);if(n)start(n,true)});
 function play(id){const s=songs.find(x=>x.id===id);
   const same=cur===id;stop();if(same)return;
-  if(typeof tr!=='undefined')tr.pause();
   if(!s.src){toast('Preview for "'+s.title+'" coming soon');return}
-  audio=new Audio(s.src);cur=id;mark(id,true);
-  audio.onended=stop;
-  audio.play().catch(()=>{stop();toast('Tap again to play')})}
+  start(s,false)}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-add]'),p=e.target.closest('[data-play]'),r=e.target.closest('[data-rm]');
   if(a)add(a.dataset.add);if(p)play(p.dataset.play);if(r){cart=cart.filter(x=>x!==r.dataset.rm);render()}});
 $('#addAlbum').onclick=()=>add('album');
