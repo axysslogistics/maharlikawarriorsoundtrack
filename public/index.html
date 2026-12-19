@@ -142,6 +142,8 @@ nav .links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;whi
 .list .pr{color:var(--mute);font-size:15px}
 .list .add{background:var(--fire);color:#fff;padding:8px 16px}
 .list .add.in{background:var(--line);color:var(--ink)}
+.list .add.soon,.buy.soon{background:var(--line);color:var(--mute)}
+#emailStep[hidden]{display:none!important}
 .list li.now{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
 .sample{font-size:13px;color:var(--mute);margin-top:10px}
 @media(max-width:560px){.list li{grid-template-columns:44px minmax(0,1fr) auto}.list .pr{display:none}}
@@ -151,7 +153,7 @@ nav .links a{flex:none;color:var(--ink);text-decoration:none;font-weight:600;whi
     <div>
       <p style="color:var(--fire);font-weight:800;margin-bottom:6px">Told from both sides: the survivor's hope and the trafficker's reckoning</p>
       <h2>The official soundtrack</h2>
-      <p>The first anti-trafficking superhero soundtrack. Every song is $0.99 and comes with its intro. Buy the whole album for <b id="albumLine"></b> and save <b id="saveLine"></b>.</p>
+      <p>The first anti-trafficking superhero soundtrack. Every song is $0.99 and comes with its intro. Buy the whole album for <b id="albumLine"></b><span id="saveWrap"> and save <b id="saveLine"></b></span>.</p>
     </div>
     <div class="bundle">
       <div class="price" id="bundlePrice"></div>
@@ -262,49 +264,75 @@ footer img{height:56px;width:56px;border-radius:8px}
   <div class="tot"><span>Total</span><span id="total">$0.00</span></div>
   <div style="font-size:14px;color:var(--mute)">Selah Freedom receives <b id="give" style="color:var(--ink)">$0.00</b> from this order</div>
   <button class="buy" id="checkout" style="justify-content:center">Checkout</button>
+  <form id="emailStep" hidden style="display:grid;gap:8px"><label for="buyerEmail" style="font-size:14px;font-weight:600">Your email (we send your download link here)</label><input id="buyerEmail" type="email" required autocomplete="email" style="font:16px Inter,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><button class="buy" id="payBtn" style="justify-content:center">Continue to secure payment</button></form>
   <div id="note"></div>
 </div></div>
 <div id="toast"></div>
 
 <script>
 {
-const PRICE=0.99, GIVE=0.10, COUNT=16;
-const known={
-  1:{title:'Traffik N Sex',sub:'Steve N Chris ft. Courtney Hamilton · Lead single',src:'audio/traffik-n-sex-preview.mp3'},
-  2:{title:'Picture Perfect',sub:'Courtney Hamilton ft. Steve N Chris',src:'audio/picture-perfect-preview.mp3'},
-  3:{title:'Victory',sub:'Steve N Chris',src:'audio/victory-preview.mp3'},
-  4:{title:'Free',sub:'Courtney Hamilton ft. Chris Lord',src:'audio/free-preview.mp3'},
-  5:{title:'Trouble In The Water',sub:'Steve N Chris ft. Courtney Hamilton',src:'audio/trouble-in-the-water-preview.mp3'},
-  6:{title:'Go Back',sub:'Steve N Chris ft. Courtney Hamilton',src:'audio/go-back-preview.mp3'},
-  7:{title:'Fly',sub:'Courtney Hamilton',src:'audio/fly-preview.mp3'},
-  8:{title:'No Wannabes',sub:'Courtney Hamilton',src:'audio/no-wannabes-preview.mp3'},
-  9:{title:'Shut It Down',sub:'Courtney Hamilton ft. Steve N Chris',src:'audio/shut-it-down-preview.mp3'},
-  10:{title:'Nameless',sub:'Steve N Chris ft. Courtney Hamilton',src:'audio/nameless-preview.mp3'},
-  11:{title:'S.O.S.',sub:'Steve N Chris ft. Courtney Hamilton',src:'audio/sos-preview.mp3'},
-  12:{title:'All That Glitters',sub:'Steve N Chris ft. Courtney Hamilton',src:'audio/all-that-glitters-preview.mp3'}
-};
-const songs=[];
-for(let i=1;i<=COUNT;i++)songs.push(Object.assign({id:'t'+i,title:'Soundtrack song '+i,sub:'Steve N Chris',src:''},known[i]||{}));
+const PRICE=0.99, GIVE=0.10;
+// Shown until the live song list loads (or if it cannot load). Nothing can be bought from it.
+const fallback=[
+  ['t1','Traffik N Sex','Steve N Chris ft. Courtney Hamilton · Lead single','audio/traffik-n-sex-preview.mp3'],
+  ['t2','Picture Perfect','Courtney Hamilton ft. Steve N Chris','audio/picture-perfect-preview.mp3'],
+  ['t3','Victory','Steve N Chris','audio/victory-preview.mp3'],
+  ['t4','Free','Courtney Hamilton ft. Chris Lord','audio/free-preview.mp3'],
+  ['t5','Trouble In The Water','Steve N Chris ft. Courtney Hamilton','audio/trouble-in-the-water-preview.mp3'],
+  ['t6','Go Back','Steve N Chris ft. Courtney Hamilton','audio/go-back-preview.mp3'],
+  ['t7','Fly','Courtney Hamilton','audio/fly-preview.mp3'],
+  ['t8','No Wannabes','Courtney Hamilton','audio/no-wannabes-preview.mp3'],
+  ['t9','Shut It Down','Courtney Hamilton ft. Steve N Chris','audio/shut-it-down-preview.mp3'],
+  ['t10','Nameless','Steve N Chris ft. Courtney Hamilton','audio/nameless-preview.mp3'],
+  ['t11','S.O.S.','Steve N Chris ft. Courtney Hamilton','audio/sos-preview.mp3'],
+  ['t12','All That Glitters','Steve N Chris ft. Courtney Hamilton','audio/all-that-glitters-preview.mp3']
+].map(([id,title,credit,sample],i)=>({id,n:i+1,title,credit,sample,sellable:false}));
+let songs=fallback;
+let album={count:songs.length,priceCents:1199,separatelyCents:songs.length*99,sellable:false};
+let checkoutActive=false, catalogLoaded=false;
 const albumPrice=11.99, albumGive=1.20;
 const $=s=>document.querySelector(s), money=n=>'$'+n.toFixed(2);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 let cart=[];try{cart=JSON.parse(localStorage.getItem('cl_cart')||'[]')}catch(e){}
+if(!Array.isArray(cart))cart=[];
 const save=()=>{try{localStorage.setItem('cl_cart',JSON.stringify(cart))}catch(e){}};
-$('#bundlePrice').textContent=money(albumPrice);
-$('#bundleWas').textContent=money(COUNT*PRICE)+' separately';
-$('#albumGive').textContent=money(albumGive);
-$('#albumLine').textContent=money(albumPrice);
-$('#saveLine').textContent=money(COUNT*PRICE-albumPrice);
-$('#list').innerHTML=songs.map((s,i)=>`<li><button class="play" data-play="${s.id}" aria-label="Preview ${s.title}">▶</button><div class="t"><b>${i+1}. ${s.title}</b><small>${s.sub} · Intro + song</small></div><span class="pr">$0.99</span><button class="add" data-add="${s.id}">Add</button></li>`).join('');
+const songById=id=>songs.find(s=>s.id===id);
+const canBuy=id=>id==='album'?album.sellable:Boolean((songById(id)||{}).sellable);
+document.querySelectorAll('[data-add]').forEach(b=>b.dataset.lbladd=b.textContent);
+$('#addAlbum').dataset.lbladd=$('#addAlbum').textContent;
+$('.sample').style.display='none';
+function renderStore(){
+  const sep=album.separatelyCents/100, saving=sep-albumPrice;
+  $('#bundlePrice').textContent=money(albumPrice);
+  $('#bundleWas').textContent=money(sep)+' separately';
+  $('#bundleWas').style.display=saving>0?'':'none';
+  $('#albumGive').textContent=money(albumGive);
+  $('#albumLine').textContent=money(albumPrice);
+  $('#saveLine').textContent=money(saving);
+  $('#saveWrap').style.display=saving>0?'':'none';
+  $('#list').innerHTML=songs.map((s,i)=>`<li><button class="play" data-play="${esc(s.id)}" aria-label="Preview ${esc(s.title)}">▶</button><div class="t"><b>${i+1}. ${esc(s.title)}</b><small>${esc(s.credit)}${s.credit?' · ':''}Intro + song</small></div><span class="pr">$0.99</span><button class="add" data-add="${esc(s.id)}">Add</button></li>`).join('');
+  document.querySelectorAll('#list [data-play]').forEach(b=>b.dataset.lbl=b.textContent);
+  if(catalogLoaded){cart=cart.filter(canBuy);if(cart.includes('album'))cart=['album']}
+  render();
+}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',2600)};
 function render(){
   $('#cartCount').textContent=cart.length;
-  document.querySelectorAll('[data-add]').forEach(b=>{if(b.classList.contains('add')){const on=cart.includes(b.dataset.add)||cart.includes('album');b.classList.toggle('in',on);b.textContent=on?'In cart':'Add'}});
-  $('#items').innerHTML=cart.map(id=>{const n=id==='album'?'Full album ('+COUNT+' songs)':songs.find(s=>s.id===id).title;const p=id==='album'?albumPrice:PRICE;return `<li><span>${n}<br><small style="color:var(--mute)">${money(p)}</small></span><button data-rm="${id}">Remove</button></li>`}).join('')||'<li>Your cart is empty.</li>';
+  document.querySelectorAll('[data-add]').forEach(b=>{
+    const id=b.dataset.add, list=b.classList.contains('add');
+    if(!canBuy(id)){b.classList.remove('in');b.textContent='Coming soon';b.classList.add('soon');return}
+    b.classList.remove('soon');
+    if(list){const on=cart.includes(id)||cart.includes('album');b.classList.toggle('in',on);b.textContent=on?'In cart':'Add'}
+    else if(b.dataset.lbladd)b.textContent=b.dataset.lbladd});
+  const ab=$('#addAlbum');ab.textContent=album.sellable?ab.dataset.lbladd:'Album coming soon';ab.classList.toggle('soon',!album.sellable);
+  $('#items').innerHTML=cart.map(id=>{const n=id==='album'?'Full album ('+album.count+' songs)':(songById(id)||{title:'Song'}).title;const p=id==='album'?albumPrice:PRICE;return `<li><span>${esc(n)}<br><small style="color:var(--mute)">${money(p)}</small></span><button data-rm="${esc(id)}">Remove</button></li>`}).join('')||'<li>Your cart is empty.</li>';
   const tot=cart.reduce((a,id)=>a+(id==='album'?albumPrice:PRICE),0), g=cart.reduce((a,id)=>a+(id==='album'?albumGive:GIVE),0);
   $('#total').textContent=money(tot);$('#give').textContent=money(g);$('#note').textContent='';save();
 }
-function add(id){if(cart.includes('album')){toast('The full album is already in your cart');return}
-  if(id==='album'){cart=['album'];toast('Full album added — you save '+money(COUNT*PRICE-albumPrice))}
+function add(id){
+  if(!canBuy(id)){toast(id==='album'?'The full album is coming soon':'Coming soon');return}
+  if(cart.includes('album')){toast('The full album is already in your cart');return}
+  if(id==='album'){const saving=album.separatelyCents/100-albumPrice;cart=['album'];toast(saving>0?'Full album added — you save '+money(saving):'Full album added')}
   else if(!cart.includes(id)){cart.push(id);toast('Added to cart')}
   else toast('Already in your cart');
   render()}
@@ -313,16 +341,16 @@ const player=new Audio();player.preload='auto';
 document.querySelectorAll('[data-play]').forEach(b=>b.dataset.lbl=b.textContent);
 function mark(id,on){document.querySelectorAll(`[data-play="${id}"]`).forEach(b=>{b.textContent=on?(b.classList.contains('play')?'❚❚':'❚❚ Pause preview'):b.dataset.lbl;const li=b.closest('#list li');if(li)li.classList.toggle('now',on)})}
 function stop(){if(audio){player.pause();audio=null}if(cur){mark(cur,false);cur=null}}
-function nextWithPreview(id){const i=songs.findIndex(x=>x.id===id);for(let k=1;k<=songs.length;k++){const c=songs[(i+k)%songs.length];if(c.src)return c}return null}
+function nextWithPreview(id){const i=songs.findIndex(x=>x.id===id);for(let k=1;k<=songs.length;k++){const c=songs[(i+k)%songs.length];if(c&&c.sample)return c}return null}
 function start(s,auto){
   if(typeof tr!=='undefined')tr.pause();
-  player.src=s.src;audio=player;cur=s.id;mark(s.id,true);
+  player.src=s.sample;audio=player;cur=s.id;mark(s.id,true);
   if(auto)toast('Now playing: '+s.title);
   player.play().catch(()=>{stop();if(!auto)toast('Tap again to play')})}
 player.addEventListener('ended',()=>{const id=cur;stop();const n=id&&nextWithPreview(id);if(n)start(n,true)});
-function play(id){const s=songs.find(x=>x.id===id);
+function play(id){const s=songById(id);
   const same=cur===id;stop();if(same)return;
-  if(!s.src){toast('Preview for "'+s.title+'" coming soon');return}
+  if(!s||!s.sample){toast('Preview coming soon');return}
   start(s,false)}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-add]'),p=e.target.closest('[data-play]'),r=e.target.closest('[data-rm]');
   if(a)add(a.dataset.add);if(p)play(p.dataset.play);if(r){cart=cart.filter(x=>x!==r.dataset.rm);render()}});
@@ -341,8 +369,25 @@ tr.addEventListener('ended',()=>{
 tr.addEventListener('play',stop);
 $('#cartBtn').onclick=()=>$('#drawer').classList.add('open');
 $('#closeCart').onclick=$('#shade').onclick=()=>$('#drawer').classList.remove('open');
-$('#checkout').onclick=()=>{$('#note').textContent=cart.length?'Checkout opens once the bank payment setup is connected. Nothing has been charged.':'Add a song first.'};
-render();
+$('#checkout').onclick=()=>{
+  if(!cart.length){$('#note').textContent='Add a song first.';return}
+  if(!checkoutActive){$('#note').textContent='Checkout opens once the bank payment setup is connected. Nothing has been charged.';return}
+  $('#emailStep').hidden=false;$('#checkout').hidden=true;$('#buyerEmail').focus()};
+$('#emailStep').onsubmit=async e=>{
+  e.preventDefault();const btn=$('#payBtn');btn.disabled=true;$('#note').textContent='Opening the secure payment page…';
+  try{
+    const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cart,email:$('#buyerEmail').value})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.redirectUrl)throw new Error(d.error||'Checkout is not available right now.');
+    location.href=d.redirectUrl;
+  }catch(err){$('#note').textContent=err.message;btn.disabled=false}};
+renderStore();
+fetch('/api/catalog').then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+  if(!d||!Array.isArray(d.songs))return;
+  stop();
+  songs=d.songs;album=d.album;checkoutActive=Boolean(d.checkoutActive);catalogLoaded=true;
+  renderStore();
+}).catch(()=>{});
 }
 </script>
 </body>

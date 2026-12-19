@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sales counts</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--band:#141821;--ink:#f3efe6;--mute:#b9b2a3;--gold:#d9a640;--fire:#ff6a1a;--line:#2a2f3b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:24px 18px 48px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+h1{margin:0;font:32px Anton,Impact,sans-serif;letter-spacing:.01em}
+.who{color:var(--mute);font-size:14px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:40px;padding:8px 16px;border-radius:999px;border:1.5px solid var(--gold);background:transparent;color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.album{display:flex;justify-content:space-between;align-items:center;background:var(--band);border:1.5px solid var(--gold);border-radius:14px;padding:16px 20px;margin-bottom:18px}
+.album b{font:40px Anton,Impact,sans-serif;color:var(--gold);line-height:1}
+table{width:100%;border-collapse:collapse;background:var(--band);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+th.n{text-align:right}
+tr:last-child td{border-bottom:0}
+.note{color:var(--mute);font-size:13px;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Sales counts</h1><div class="who" id="who"></div></div>
+    <div style="display:flex;gap:8px"><button id="refresh">Refresh</button><button id="out">Log out</button></div>
+  </header>
+  <div class="album"><span>Full album bundles sold</span><b id="albums">–</b></div>
+  <table>
+    <thead><tr><th>Song</th><th class="n">Singles sold</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="2">Loading…</td></tr></tbody>
+  </table>
+  <p class="note">Read-only view. Counts update as sales are confirmed.</p>
+</div>
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  async function load() {
+    const r = await fetch('/api/viewer/counts', { credentials: 'same-origin' });
+    if (r.status === 401) { location.reload(); return; }
+    const d = await r.json();
+    $('#albums').textContent = d.albums;
+    $('#rows').innerHTML = d.songs.map((s) => `<tr><td>${esc(s.title)}</td><td class="n">${s.singles}</td></tr>`).join('') || '<tr><td colspan="2">No songs yet.</td></tr>';
+  }
+  fetch('/api/auth/me', { credentials: 'same-origin' }).then((r) => r.json()).then((d) => { $('#who').textContent = 'Signed in as ' + (d.name || ''); }).catch(() => {});
+  $('#refresh').onclick = load;
+  $('#out').onclick = async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    location.href = '/admin';
+  };
+  load();
+})();
+</script>
+</body>
+</html>

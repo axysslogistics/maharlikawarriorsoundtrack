@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Maharlika Warrior</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--band:#141821;--card:#10131a;--ink:#f3efe6;--mute:#b9b2a3;--gold:#d9a640;--fire:#ff6a1a;--line:#2a2f3b;--ok:#5cc98a;--bad:#ff8a6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:10;background:rgba(11,13,18,.96);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-top:12px;padding-bottom:12px}
+h1{margin:0;font:24px Anton,Impact,sans-serif;letter-spacing:.01em}
+h2{margin:0 0 12px;font:26px Anton,Impact,sans-serif;letter-spacing:.01em}
+h3{margin:0;font-size:16px}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{background:transparent;border:1px solid var(--line);color:var(--ink)}
+nav button[aria-current="page"]{background:var(--gold);color:#111;border-color:var(--gold)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;font-size:12px}
+.chip{padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.chip.on{border-color:var(--ok);color:var(--ok)}
+.chip.off{border-color:#7a5a2a;color:var(--gold)}
+main{padding:22px 0 80px}
+button,.btn{font:600 14px Inter,system-ui,sans-serif;min-height:36px;padding:6px 14px;border-radius:999px;border:1px solid var(--gold);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button.primary{background:var(--fire);border-color:var(--fire);color:#fff}
+button.gold{background:var(--gold);border-color:var(--gold);color:#111}
+button.quiet{border-color:var(--line);color:var(--mute)}
+button.danger{border-color:#7a3a2a;color:var(--bad)}
+button[disabled]{opacity:.5;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select{font:15px Inter,system-ui,sans-serif;padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=number]{width:90px}
+label.f{display:grid;gap:4px;font-size:12px;color:var(--mute);font-weight:600}
+.panel{background:var(--band);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.badge.warn{border-color:var(--gold);color:var(--gold)}
+.badge.bad{border-color:var(--bad);color:var(--bad)}
+.song{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.song.hidden-slot{opacity:.75}
+.song .top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:start}
+.song .num{font:28px Anton,Impact,sans-serif;color:var(--gold);width:40px;text-align:center;line-height:1.2}
+.song .names{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px}
+.song .moves{display:flex;gap:4px}
+.song .moves button{padding:4px 10px;min-height:32px}
+.song .badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0 52px}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;margin:12px 0 0 52px}
+.file{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px;align-content:start}
+.file .lbl{font-size:12px;font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.04em}
+.file .name{font-size:13px;word-break:break-all}
+.sampler{margin:12px 0 0 52px;border:1px dashed #5a4a2a;border-radius:10px;padding:12px}
+.sampler audio{width:100%;max-width:440px;height:36px}
+.progress{height:6px;border-radius:999px;background:var(--line);overflow:hidden;width:100%;max-width:340px}
+.progress i{display:block;height:100%;background:var(--gold);width:0}
+.status{font-size:13px;color:var(--mute);min-height:1.2em}
+.status.err{color:var(--bad)}
+.status.good{color:var(--ok)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card b{display:block;font:30px Anton,Impact,sans-serif;color:var(--gold);line-height:1.1}
+.card span{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--gold);color:#111;padding:10px 18px;border-radius:999px;font-weight:700;z-index:50;display:none;max-width:calc(100% - 32px);text-align:center}
+#toast.err{background:var(--bad)}
+@media(max-width:760px){.song .top{grid-template-columns:auto minmax(0,1fr)}.song .moves{grid-column:1/-1}.song .names{grid-template-columns:1fr}.files,.sampler,.song .badges{margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Admin</h1>
+  <nav>
+    <button data-tab="songs" aria-current="page">Songs</button>
+    <button data-tab="sales">Sales</button>
+    <button data-tab="users">Users</button>
+    <button data-tab="security">Security check</button>
+  </nav>
+  <div class="chips" id="chips"></div>
+  <button class="quiet" id="logout">Log out</button>
+</div></header>
+
+<main class="wrap">
+  <section id="tab-songs"></section>
+  <section id="tab-sales" hidden></section>
+  <section id="tab-users" hidden></section>
+  <section id="tab-security" hidden></section>
+</main>
+<div id="toast" role="status"></div>
+
+<script src="/vendor/fflate.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const money = (cents) => '$' + (Math.round(cents) / 100).toFixed(2);
+const mb = (b) => (b / 1e6).toFixed(1) + ' MB';
+const when = (d) => d ? new Date(d).toLocaleString() : 'never';
+const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); };
+
+async function api(path, body) {
+  const opt = { credentials: 'same-origin', headers: {} };
+  if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+  const r = await fetch(path, opt);
+  if (r.status === 401) { location.href = '/admin'; throw new Error('Please log in again.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('Error ' + r.status));
+  return d;
+}
+
+// Inline "click again to confirm" instead of pop-up dialogs.
+function confirmClick(btn, label, fn) {
+  if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; return fn(); }
+  btn.dataset.orig = btn.textContent; btn.dataset.armed = '1'; btn.textContent = label;
+  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; } }, 4000);
+}
+
+/* ---------- tabs ---------- */
+const tabs = { songs: loadSongs, sales: loadSales, users: loadUsers, security: showSecurity };
+document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach((x) => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'page');
+  for (const k in tabs) $('#tab-' + k).hidden = k !== b.dataset.tab;
+  tabs[b.dataset.tab]();
+});
+$('#logout').onclick = async () => { await api('/api/auth/logout', {}).catch(() => {}); location.href = '/admin'; };
+window.addEventListener('beforeunload', (e) => { if (busy.size) { e.preventDefault(); e.returnValue = ''; } });
+const busy = new Set();
+
+/* ---------- audio helpers: decode, cut, encode MP3 in a background worker ---------- */
+const WORKER_SRC = `
+self.onmessage = (e) => {
+  const { lameUrl, channels, sampleRate, kbps, left, right } = e.data;
+  importScripts(lameUrl);
+  const enc = new lamejs.Mp3Encoder(channels, sampleRate, kbps);
+  const toI16 = (f) => { const o = new Int16Array(f.length); for (let i = 0; i < f.length; i++) { const s = Math.max(-1, Math.min(1, f[i])); o[i] = s < 0 ? s * 0x8000 : s * 0x7fff; } return o; };
+  const L = toI16(left), R = channels > 1 ? toI16(right) : null;
+  const out = []; const step = 1152; let lastPct = -1;
+  for (let i = 0; i < L.length; i += step) {
+    const buf = channels > 1 ? enc.encodeBuffer(L.subarray(i, i + step), R.subarray(i, i + step)) : enc.encodeBuffer(L.subarray(i, i + step));
+    if (buf.length) out.push(new Uint8Array(buf));
+    const pct = Math.floor(i / L.length * 100);
+    if (pct !== lastPct && pct % 2 === 0) { lastPct = pct; self.postMessage({ progress: pct }); }
+  }
+  const end = enc.flush(); if (end.length) out.push(new Uint8Array(end));
+  self.postMessage({ done: true, chunks: out });
+};`;
+const workerUrl = URL.createObjectURL(new Blob([WORKER_SRC], { type: 'text/javascript' }));
+
+function encodeMp3(buffer, kbps, onProgress) {
+  return new Promise((resolve, reject) => {
+    const w = new Worker(workerUrl);
+    const channels = Math.min(2, buffer.numberOfChannels);
+    const left = buffer.getChannelData(0).slice();
+    const right = channels > 1 ? buffer.getChannelData(1).slice() : null;
+    w.onmessage = (e) => {
+      if (e.data.progress !== undefined) onProgress && onProgress(e.data.progress);
+      if (e.data.done) { w.terminate(); resolve(new Blob(e.data.chunks, { type: 'audio/mpeg' })); }
+    };
+    w.onerror = (e) => { w.terminate(); reject(new Error('MP3 encoding failed: ' + (e.message || 'unknown error'))); };
+    w.postMessage({ lameUrl: location.origin + '/vendor/lame.min.js', channels, sampleRate: buffer.sampleRate, kbps, left, right }, right ? [left.buffer, right.buffer] : [left.buffer]);
+  });
+}
+
+async function decode(arrayBuffer) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const ctx = new Ctx({ sampleRate: 44100 });
+  try { return await ctx.decodeAudioData(arrayBuffer); } finally { ctx.close && ctx.close(); }
+}
+
+// Cut [start, start+len] with a short fade in (1 s) and fade out (2 s).
+function cut(buf, start, len) {
+  const sr = buf.sampleRate, ch = Math.min(2, buf.numberOfChannels);
+  const s0 = Math.max(0, Math.floor(start * sr));
+  const s1 = Math.min(buf.length, s0 + Math.floor(len * sr));
+  if (s1 - s0 < sr) throw new Error('That start time is past the end of the song.');
+  const n = s1 - s0;
+  const out = new AudioBuffer({ length: n, numberOfChannels: ch, sampleRate: sr });
+  const fi = Math.min(n / 4, sr * 1), fo = Math.min(n / 3, sr * 2);
+  for (let c = 0; c < ch; c++) {
+    const src = buf.getChannelData(c).subarray(s0, s1), dst = out.getChannelData(c);
+    for (let i = 0; i < n; i++) {
+      let g = 1;
+      if (i < fi) g = i / fi;
+      if (i > n - fo) g = Math.min(g, (n - i) / fo);
+      dst[i] = src[i] * g;
+    }
+  }
+  return out;
+}
+
+const isWav = (f) => /\.wav$/i.test(f.name) || /wav/i.test(f.type);
+const isMp3 = (f) => /\.mp3$/i.test(f.name) || f.type === 'audio/mpeg';
+
+function putFile(url, blob, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', url);
+    x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(Math.round(e.loaded / e.total * 100));
+    x.onload = () => x.status >= 200 && x.status < 300 ? resolve() : reject(new Error('Upload failed (' + x.status + ').'));
+    x.onerror = () => reject(new Error('Upload failed. Check your connection, or the storage CORS setting.'));
+    x.send(blob);
+  });
+}
+
+async function uploadTo(songId, kind, blob, extra, report) {
+  const { key, url } = await api('/api/admin/songs', { action: 'upload-url', id: songId, kind });
+  await putFile(url, blob, (p) => report('Uploading… ' + p + '%', p));
+  await api('/api/admin/songs', Object.assign({ action: 'upload-done', id: songId, kind, key }, extra));
+}
+
+/* ---------- SONGS ---------- */
+let S = null; // last songs payload
+const decoded = new Map(); // songId -> AudioBuffer of the mastered song (for quick regeneration)
+const previews = new Map(); // songId -> { blob, start, len }
+
+async function loadSongs() {
+  const el = $('#tab-songs');
+  if (!S) el.innerHTML = '<p class="muted">Loading…</p>';
+  try { S = await api('/api/admin/songs'); } catch (e) { el.innerHTML = '<p class="status err">' + esc(e.message) + '</p>'; return; }
+  renderChips();
+  renderSongs();
+  maybeScheduleZip();
+}
+
+function renderChips() {
+  const sv = S.services;
+  $('#chips').innerHTML =
+    `<span class="chip ${sv.storage ? 'on' : 'off'}">File storage ${sv.storage ? 'connected' : 'not connected'}</span>` +
+    `<span class="chip ${sv.email ? 'on' : 'off'}">Email ${sv.email ? 'connected' : 'not connected'}</span>` +
+    `<span class="chip ${sv.checkout ? 'on' : 'off'}">Public checkout ${sv.checkout ? 'ON' : 'off'}</span>`;
+}
+
+function songStatus(s) {
+  const b = [];
+  if (s.removed) b.push('<span class="badge bad">Removed from store</span>');
+  else if (!s.visible) b.push('<span class="badge">Hidden: no clip yet</span>');
+  else b.push('<span class="badge ok">Showing on store</span>');
+  if (s.sample) b.push(`<span class="badge ok">${s.sample.source === 'manual' ? 'Manual sample' : 'Generated sample'}</span>`);
+  else if (s.placeholder) b.push('<span class="badge warn">Unmastered placeholder</span>');
+  if (!s.removed && s.visible) b.push(s.sellable ? '<span class="badge ok">Can be bought</span>' : '<span class="badge warn">Store says “Coming soon”</span>');
+  if (s.sold) b.push(`<span class="badge">${s.sold} buyer${s.sold === 1 ? '' : 's'}</span>`);
+  return b.join('');
+}
+
+function fileBox(s, kind, label, info) {
+  return `<div class="file" data-kind="${kind}">
+    <span class="lbl">${label}</span>
+    ${info ? `<span class="name">${esc(info.name)} · ${mb(info.size)}<br><span class="muted small">Updated ${when(info.at)}</span></span>` : '<span class="muted small">Not uploaded yet</span>'}
+    <div class="row">
+      <button data-act="pick" data-kind="${kind}">${info ? 'Replace…' : 'Upload…'}</button>
+      ${info ? `<button class="quiet" data-act="play" data-kind="${kind}">▶ Play</button>` : ''}
+    </div>
+    <div class="status" data-status="${kind}"></div>
+  </div>`;
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, Number(sec) || 0);
+  const m = Math.floor(sec / 60), s = Math.round((sec - m * 60) * 10) / 10;
+  return m + ':' + (s < 10 ? '0' : '') + (Number.isInteger(s) ? s : s.toFixed(1));
+}
+function parseTime(v) { v = String(v).trim(); if (/^\d+(\.\d+)?$/.test(v)) return Number(v); const m = /^(\d+):(\d{1,2}(?:\.\d+)?)$/.exec(v); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; }
+
+function renderSong(s, displayNo) {
+  const ph = s.placeholder;
+  return `<article class="song ${s.removed ? 'hidden-slot' : ''}" data-id="${s.id}">
+    <div class="top">
+      <div class="num">${s.removed ? '–' : displayNo}</div>
+      <div class="names">
+        <label class="f">Song title<input data-f="title" value="${esc(s.title)}" maxlength="120"></label>
+        <label class="f">Artist credit line<input data-f="credit" value="${esc(s.credit)}" maxlength="200"></label>
+        <div style="align-self:end"><button data-act="save">Save</button></div>
+      </div>
+      <div class="moves">
+        ${s.removed
+          ? `<button data-act="restore">Add back to store</button>`
+          : `<button class="quiet" data-act="up" title="Move up" aria-label="Move up">↑</button><button class="quiet" data-act="down" title="Move down" aria-label="Move down">↓</button><button class="danger" data-act="remove">Remove</button>`}
+      </div>
+    </div>
+    <div class="badges">${songStatus(s)}</div>
+    <div class="files">
+      ${fileBox(s, 'interlude', 'Track 1 · Interlude (private)', s.interlude)}
+      ${fileBox(s, 'mastered', 'Track 2 · Full mastered song (private)', s.mastered)}
+      <div class="file" data-kind="placeholder">
+        <span class="lbl">Placeholder clip (public)</span>
+        ${ph ? `<span class="name">${ph.unmastered ? 'Unmastered placeholder' : 'Placeholder'}${s.sample ? ' · <span class="muted">not used: the sample below is playing instead</span>' : ' · <span class="muted">playing on the store now</span>'}</span>` : '<span class="muted small">None</span>'}
+        <div class="row">
+          ${ph ? `<button class="quiet" data-act="play" data-kind="placeholder">▶ Play</button>` : ''}
+          <button data-act="pick" data-kind="placeholder">${ph ? 'Overwrite…' : 'Upload…'}</button>
+          ${ph ? `<button class="danger" data-act="del-placeholder">Delete</button>` : ''}
+        </div>
+        <div class="status" data-status="placeholder"></div>
+      </div>
+    </div>
+    <div class="sampler">
+      <div class="row" style="justify-content:space-between">
+        <h3>Public sample</h3>
+        <span class="small muted">${s.sample ? (s.sample.source === 'manual' ? 'Live: your uploaded sample' : `Live: generated from ${fmtTime(s.sample.start)} for ${Math.round(s.sample.length)} s`) : 'No sample yet'}</span>
+      </div>
+      ${s.mastered ? `
+      <div class="row" style="margin-top:8px">
+        <label class="f">Start (m:ss)<input data-f="start" value="${esc(fmtTime(s.sampleStart || 0))}" style="width:90px"></label>
+        <label class="f">Length (seconds)<input data-f="len" type="number" min="5" max="180" step="1" value="${Math.round(s.sampleLength || 50)}"></label>
+        <button class="gold" data-act="gen" style="align-self:end">Generate preview</button>
+        <span class="small muted" data-dur style="align-self:end"></span>
+      </div>
+      <div data-preview style="margin-top:10px"></div>` : '<p class="small muted" style="margin:6px 0 0">Upload the full mastered song first to generate a sample from it.</p>'}
+      <div class="row" style="margin-top:10px">
+        ${s.sample ? `<button class="quiet" data-act="play" data-kind="sample">▶ Play live sample</button>` : ''}
+        <button class="quiet" data-act="pick" data-kind="sample">Upload my own sample instead…</button>
+        ${s.sample ? `<button class="danger" data-act="del-sample">Remove sample</button>` : ''}
+      </div>
+      <div class="status" data-status="sample"></div>
+    </div>
+  </article>`;
+}
+
+function renderSongs() {
+  const el = $('#tab-songs');
+  const active = S.songs.filter((s) => !s.removed);
+  const removed = S.songs.filter((s) => s.removed);
+  const a = S.album;
+  let shown = 0;
+  el.innerHTML = `
+    <div class="panel">
+      <h2>Songs</h2>
+      <div class="row small">
+        <span>Store shows <b>${a.count}</b> song${a.count === 1 ? '' : 's'}</span>
+        <span class="muted">·</span><span>Album ${money(a.priceCents)} (separately ${money(a.separatelyCents)})</span>
+        <span class="muted">·</span>${a.sellable ? '<span class="badge ok">Album can be bought</span>' : '<span class="badge warn">Album shows “Coming soon” until every song on the store has its mastered song and a sample</span>'}
+      </div>
+      <div class="row small" style="margin-top:10px">
+        <span>Album zip for buyers:</span>
+        ${a.zipCurrent ? `<span class="badge ok">Up to date</span><span class="muted">${mb(a.zipSize || 0)} · built ${when(a.zipBuiltAt)}</span>` : (a.sellable ? '<span class="badge warn">Out of date</span>' : '<span class="muted">not needed yet</span>')}
+        ${a.sellable ? '<button class="quiet" id="zipNow">Rebuild album zip now</button>' : ''}
+        <span class="status" id="zipStatus"></span>
+      </div>
+      <p class="small muted" style="margin:10px 0 0">The number on each card is the song's position on the store. Slots without any clip stay hidden from customers.</p>
+    </div>
+    <div id="songList">${active.map((s) => renderSong(s, s.visible ? ++shown : '·')).join('')}</div>
+    <div class="row" style="margin:6px 0 24px"><button class="primary" id="addSlot">+ Add a song slot</button></div>
+    ${removed.length ? `<div class="panel"><h2>Removed from store</h2><p class="small muted">Hidden from customers. Files are kept, so past buyers can still download.</p></div>${removed.map((s) => renderSong(s)).join('')}` : ''}
+    <input type="file" id="picker" hidden>`;
+  $('#addSlot').onclick = async () => { try { await api('/api/admin/songs', { action: 'create' }); toast('Slot added at the bottom'); loadSongs(); } catch (e) { toast(e.message, true); } };
+  const zb = $('#zipNow'); if (zb) zb.onclick = () => buildZip(true);
+  el.querySelectorAll('article.song').forEach(wireSong);
+}
+
+function wireSong(card) {
+  const id = Number(card.dataset.id);
+  const s = S.songs.find((x) => x.id === id);
+  const status = (kind, msg, cls) => { const st = card.querySelector(`[data-status="${kind}"]`); if (st) { st.textContent = msg; st.className = 'status' + (cls ? ' ' + cls : ''); } };
+  const prev = previews.get(id);
+  if (prev) showPreview(card, id, prev);
+
+  card.addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]'); if (!b) return;
+    const act = b.dataset.act, kind = b.dataset.kind;
+    try {
+      if (act === 'save') {
+        await api('/api/admin/songs', { action: 'update', id, title: card.querySelector('[data-f=title]').value, credit: card.querySelector('[data-f=credit]').value });
+        toast('Saved'); loadSongs();
+      } else if (act === 'up' || act === 'down') {
+        const ids = S.songs.filter((x) => !x.removed).map((x) => x.id);
+        const i = ids.indexOf(id), j = act === 'up' ? i - 1 : i + 1;
+        if (j < 0 || j >= ids.length) return;
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+        await api('/api/admin/songs', { action: 'reorder', ids }); loadSongs();
+      } else if (act === 'remove') {
+        confirmClick(b, 'Click again to remove', async () => { await api('/api/admin/songs', { action: 'remove', id }); toast('Removed from the store'); loadSongs(); });
+      } else if (act === 'restore') {
+        await api('/api/admin/songs', { action: 'restore', id }); toast('Added back at the end of the list'); loadSongs();
+      } else if (act === 'del-placeholder') {
+        confirmClick(b, 'Click again to delete', async () => { await api('/api/admin/songs', { action: 'delete-placeholder', id }); toast('Placeholder deleted'); loadSongs(); });
+      } else if (act === 'del-sample') {
+        confirmClick(b, 'Click again to remove', async () => { await api('/api/admin/songs', { action: 'delete-sample', id }); toast('Sample removed'); loadSongs(); });
+      } else if (act === 'play') {
+        const { url } = await api('/api/admin/songs', { action: 'file-url', id, kind });
+        playInCard(card, kind, url);
+      } else if (act === 'pick') {
+        pickFile(kind, (file) => handleUpload(card, s, kind, file, status));
+      } else if (act === 'gen') {
+        await generate(card, s, status);
+      } else if (act === 'save-sample') {
+        const p = previews.get(id); if (!p) return;
+        busy.add('sample' + id);
+        try {
+          await uploadTo(id, 'sample', p.blob, { source: 'generated', start: p.start, length: p.len }, (m) => status('sample', m));
+          previews.delete(id); toast('Sample saved. The store now plays it.'); loadSongs();
+        } finally { busy.delete('sample' + id); }
+      }
+    } catch (err) { status(kind || 'sample', err.message, 'err'); toast(err.message, true); }
+  });
+}
+
+function playInCard(card, kind, url) {
+  card.querySelectorAll('audio[data-tmp]').forEach((a) => a.remove());
+  const box = card.querySelector(`[data-status="${kind}"]`);
+  const a = document.createElement('audio');
+  a.controls = true; a.autoplay = true; a.src = url; a.dataset.tmp = '1'; a.style.cssText = 'width:100%;height:34px;margin-top:6px';
+  box.after(a);
+}
+
+function pickFile(kind, cb) {
+  const p = $('#picker');
+  p.value = '';
+  p.accept = kind === 'sample' || kind === 'placeholder' ? '.mp3,audio/mpeg' : '.mp3,.wav,audio/mpeg,audio/wav,audio/x-wav';
+  p.onchange = () => p.files[0] && cb(p.files[0]);
+  p.click();
+}
+
+async function handleUpload(card, s, kind, file, status) {
+  const key = kind + s.id;
+  busy.add(key);
+  try {
+    let blob = file;
+    if (kind === 'interlude' || kind === 'mastered') {
+      if (isWav(file)) {
+        status(kind, 'Reading WAV…');
+        const buf = await decode(await file.arrayBuffer());
+        blob = await encodeMp3(buf, 320, (p) => status(kind, 'Converting WAV to 320 kbps MP3… ' + p + '%'));
+      } else if (!isMp3(file)) throw new Error('Please choose an MP3 or WAV file.');
+    } else if (!isMp3(file)) throw new Error('Please choose an MP3 file.');
+    const name = file.name.replace(/\.wav$/i, '.mp3');
+    await uploadTo(s.id, kind, blob, { name }, (m) => status(kind, m));
+    if (kind === 'mastered') decoded.delete(s.id);
+    status(kind, 'Uploaded', 'good');
+    toast(kind === 'mastered' ? 'Mastered song uploaded. Buyers get this version.' : 'Uploaded');
+    loadSongs();
+  } catch (e) { status(kind, e.message, 'err'); toast(e.message, true); }
+  finally { busy.delete(key); }
+}
+
+async function generate(card, s, status) {
+  const start = parseTime(card.querySelector('[data-f=start]').value);
+  const len = Number(card.querySelector('[data-f=len]').value);
+  if (!Number.isFinite(start) || start < 0) throw new Error('Enter the start like 1:05 (minutes:seconds).');
+  if (!(len >= 5 && len <= 180)) throw new Error('Length must be between 5 and 180 seconds.');
+  const btn = card.querySelector('[data-act=gen]'); btn.disabled = true;
+  try {
+    let buf = decoded.get(s.id);
+    if (!buf) {
+      status('sample', 'Loading the mastered song…');
+      const { url } = await api('/api/admin/songs', { action: 'file-url', id: s.id, kind: 'mastered' });
+      const r = await fetch(url); if (!r.ok) throw new Error('Could not load the mastered song (' + r.status + ').');
+      status('sample', 'Decoding…');
+      buf = await decode(await r.arrayBuffer());
+      decoded.set(s.id, buf);
+    }
+    card.querySelector('[data-dur]').textContent = 'Song length ' + fmtTime(buf.duration);
+    if (start >= buf.duration - 1) throw new Error('Start is past the end of the song (' + fmtTime(buf.duration) + ').');
+    const clip = cut(buf, start, len);
+    const blob = await encodeMp3(clip, 96, (p) => status('sample', 'Making 96 kbps MP3… ' + p + '%'));
+    const p = { blob, start, len: Math.round(clip.duration * 10) / 10 };
+    previews.set(s.id, p);
+    if (Math.round(s.sampleLength) !== Math.round(len)) api('/api/admin/songs', { action: 'update', id: s.id, sampleLength: len }).catch(() => {});
+    showPreview(card, s.id, p);
+    status('sample', 'Preview ready. Listen, adjust and regenerate, or save it.', 'good');
+  } finally { btn.disabled = false; }
+}
+
+function showPreview(card, id, p) {
+  const box = card.querySelector('[data-preview]'); if (!box) return;
+  if (box._url) URL.revokeObjectURL(box._url);
+  box._url = URL.createObjectURL(p.blob);
+  box.innerHTML = `<div class="small" style="margin-bottom:6px">Preview: ${fmtTime(p.start)} for ${p.len} s · ${mb(p.blob.size)}</div>
+    <div class="row"><audio controls src="${box._url}"></audio><button class="primary" data-act="save-sample">Save as public sample</button></div>`;
+}
+
+/* ---------- album zip (built here, stored privately, offered to album buyers) ---------- */
+let zipTimer = null, zipRunning = false;
+function maybeScheduleZip() {
+  if (!S || !S.album.sellable || S.album.zipCurrent || zipRunning) return;
+  clearTimeout(zipTimer);
+  const st = $('#zipStatus'); if (st) st.textContent = 'Will rebuild automatically in 30 seconds…';
+  zipTimer = setTimeout(() => buildZip(false), 30000);
+}
+async function buildZip(manual) {
+  if (zipRunning) return;
+  if (busy.size) { maybeScheduleZip(); return; }
+  clearTimeout(zipTimer); zipRunning = true; busy.add('zip');
+  const st = () => $('#zipStatus') || { set textContent(v) {}, set className(v) {} };
+  try {
+    const plan = await api('/api/admin/songs', { action: 'album-plan' });
+    const chunks = [];
+    const zip = new fflate.Zip((err, data) => { if (err) throw err; chunks.push(data); });
+    for (let i = 0; i < plan.files.length; i++) {
+      const f = plan.files[i];
+      st().textContent = `Building album zip: file ${i + 1} of ${plan.files.length}…`;
+      const r = await fetch(f.url); if (!r.ok) throw new Error('Could not read ' + f.path);
+      const data = new Uint8Array(await r.arrayBuffer());
+      const entry = new fflate.ZipPassThrough(f.path);
+      zip.add(entry); entry.push(data, true);
+    }
+    zip.end();
+    const blob = new Blob(chunks, { type: 'application/zip' });
+    await putFile(plan.uploadUrl, blob, (p) => st().textContent = 'Uploading album zip… ' + p + '%');
+    await api('/api/admin/songs', { action: 'album-done', key: plan.key, sig: plan.sig });
+    toast('Album zip updated');
+    zipRunning = false; busy.delete('zip');
+    loadSongs();
+  } catch (e) {
+    zipRunning = false; busy.delete('zip');
+    const el = st(); el.textContent = e.message; el.className = 'status err';
+    if (manual) toast(e.message, true);
+  }
+}
+
+/* ---------- SALES ---------- */
+let includeTest = false, lastTest = null;
+async function loadSales() {
+  const el = $('#tab-sales');
+  el.innerHTML = '<p class="muted">Loading…</p>';
+  let d, songs;
+  try { [d, songs] = await Promise.all([api('/api/admin/sales' + (includeTest ? '?includeTest=1' : '')), S ? Promise.resolve(S) : api('/api/admin/songs')]); S = songs; }
+  catch (e) { el.innerHTML = '<p class="status err">' + esc(e.message) + '</p>'; return; }
+  const sp = d.split;
+  const sellable = S.songs.filter((s) => s.sellable && !s.removed);
+  el.innerHTML = `
+    <div class="panel">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sales</h2>
+        <label class="row small"><input type="checkbox" id="incTest" ${includeTest ? 'checked' : ''}> Include test purchases (${d.testOrders})</label></div>
+      ${includeTest ? '<p class="small" style="color:var(--gold)">Showing test purchases too. These are not real money.</p>' : ''}
+    </div>
+    <div class="cards">
+      <div class="card"><b>${money(sp.gross)}</b><span>Total sales · ${sp.orders} order${sp.orders === 1 ? '' : 's'}</span></div>
+      <div class="card"><b>${d.album.sold}</b><span>Album bundles sold · ${money(d.album.revenue_cents)}</span></div>
+      <div class="card"><b>${d.perSong.reduce((a, r) => a + r.singles, 0)}</b><span>Singles sold</span></div>
+      <div class="card"><b>${d.album.zip_downloads}</b><span>Album zip downloads</span></div>
+    </div>
+    <div class="panel">
+      <h2>Revenue split: owed to date</h2>
+      <table><tbody>
+        <tr><td>Selah Freedom <span class="muted small">(10% of total sales)</span></td><td class="n"><b>${money(sp.selah)}</b></td></tr>
+        <tr><td>Graphics 3K <span class="muted small">(20% of total sales)</span></td><td class="n"><b>${money(sp.g3k)}</b></td></tr>
+        <tr><td>TD Bank card fees <span class="muted small">(3.5% + $0.15 per order)</span></td><td class="n"><b>${money(sp.fees)}</b></td></tr>
+        <tr><td>CrownLuv Entertainment <span class="muted small">(remainder)</span></td><td class="n"><b>${money(sp.crownluv)}</b></td></tr>
+        <tr><td class="muted">Total</td><td class="n muted">${money(sp.gross)}</td></tr>
+      </tbody></table>
+    </div>
+    <div class="panel scroll">
+      <h2>Per song</h2>
+      <table><thead><tr><th>Song</th><th class="n">Singles sold</th><th class="n">Singles revenue</th><th class="n">Interlude downloads</th><th class="n">Full song downloads</th><th class="n">Song zip downloads</th></tr></thead>
+      <tbody>${d.perSong.map((r) => `<tr><td>${esc(r.title)}${r.removed ? ' <span class="badge bad">removed</span>' : ''}</td><td class="n">${r.singles}</td><td class="n">${money(r.revenue_cents)}</td><td class="n">${r.dl_interlude}</td><td class="n">${r.dl_mastered}</td><td class="n">${r.dl_zip}</td></tr>`).join('')}</tbody></table>
+      <p class="small muted">Downloads count every song file downloaded, from singles and album purchases.</p>
+    </div>
+    <div class="panel">
+      <h2>Test purchase</h2>
+      <p class="small muted" style="margin-top:0">Creates a purchase marked TEST (no money), sends the real download email, and opens the buyer's download page, so you can check everything end to end. Only songs that can be bought are listed.</p>
+      <div class="row">
+        <label class="f">What to buy<select id="tpItem">
+          <option value="album" ${S.album.sellable ? '' : 'disabled'}>Full album (${S.album.count} songs)${S.album.sellable ? '' : ': not ready'}</option>
+          ${sellable.map((s) => `<option value="t${s.id}">${esc(s.title)}</option>`).join('')}
+        </select></label>
+        <label class="f">Send the email to<input id="tpEmail" type="email" placeholder="you@example.com" style="width:240px"></label>
+        <button class="primary" id="tpGo" style="align-self:end">Create test purchase</button>
+      </div>
+      <div class="status" id="tpStatus"></div>
+      <div class="row" style="margin-top:12px"><button class="danger" id="clearTests" ${d.testOrders ? '' : 'disabled'}>Delete all test purchases (${d.testOrders})</button></div>
+    </div>
+    <div class="panel scroll">
+      <h2>Recent orders</h2>
+      ${d.recent.length ? `<table><thead><tr><th>Paid</th><th>Items</th><th class="n">Total</th><th>Buyer email</th><th>Email sent</th><th class="n">Downloads</th><th></th></tr></thead><tbody>
+      ${d.recent.map((o) => `<tr><td class="small">${when(o.paid_at)}${o.is_test ? ' <span class="badge warn">TEST</span>' : ''}</td><td>${esc(o.label)}</td><td class="n">${money(o.gross_cents)}</td><td class="small">${esc(o.email)}</td>
+        <td class="small">${o.emailed_at ? '<span class="badge ok">sent</span>' : `<span class="badge bad" title="${esc(o.email_error || '')}">not sent</span>`}</td><td class="n">${o.downloads}</td>
+        <td><div class="row"><button class="quiet" data-open="${o.id}">Open page</button><button class="quiet" data-resend="${o.id}">Resend email</button></div></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">No orders yet.</p>'}
+    </div>`;
+  $('#incTest').onchange = (e) => { includeTest = e.target.checked; loadSales(); };
+  const showLastTest = () => {
+    if (!lastTest) return;
+    const st = $('#tpStatus'), em = lastTest.email || {};
+    st.className = 'status good';
+    st.innerHTML = `Test purchase created. <a href="${esc(lastTest.link)}" target="_blank" rel="noopener">Open the buyer's download page</a>. ` +
+      (em.ok ? 'Email sent.' : `<span style="color:var(--bad)">Email not sent: ${esc(em.error || 'unknown')}</span>`);
+    $('#tpEmail').value = lastTest.to || '';
+  };
+  showLastTest();
+  $('#tpGo').onclick = async () => {
+    const st = $('#tpStatus');
+    st.className = 'status'; st.textContent = 'Creating…';
+    try {
+      const to = $('#tpEmail').value;
+      const r = await api('/api/admin/sales', { action: 'test-purchase', cart: [$('#tpItem').value], email: to });
+      lastTest = Object.assign({ to }, r);
+      includeTest = true;
+      loadSales();
+    } catch (e) { st.className = 'status err'; st.textContent = e.message; }
+  };
+  $('#clearTests').onclick = (e) => confirmClick(e.target, 'Click again to delete them', async () => {
+    const r = await api('/api/admin/sales', { action: 'clear-tests' }); toast(r.removed + ' test purchase(s) deleted'); loadSales();
+  });
+  el.querySelectorAll('[data-open]').forEach((b) => b.onclick = async () => { const r = await api('/api/admin/sales', { action: 'open-link', orderId: Number(b.dataset.open) }); window.open(r.link, '_blank', 'noopener'); });
+  el.querySelectorAll('[data-resend]').forEach((b) => b.onclick = async () => {
+    try { const r = await api('/api/admin/sales', { action: 'resend-email', orderId: Number(b.dataset.resend) }); toast(r.email && r.email.ok ? 'Email sent' : 'Not sent: ' + ((r.email && r.email.error) || ''), !(r.email && r.email.ok)); loadSales(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+
+/* ---------- USERS ---------- */
+async function loadUsers() {
+  const el = $('#tab-users');
+  el.innerHTML = '<p class="muted">Loading…</p>';
+  let d; try { d = await api('/api/admin/users'); } catch (e) { el.innerHTML = '<p class="status err">' + esc(e.message) + '</p>'; return; }
+  el.innerHTML = `
+    <div class="panel">
+      <h2>Add a viewer</h2>
+      <p class="small muted" style="margin-top:0">Viewers see one read-only page: singles sold per song and album bundles sold. No money, prices, uploads, settings or user list.</p>
+      <form id="addUser" class="row" autocomplete="off">
+        <label class="f">Name<input name="name" required maxlength="80"></label>
+        <label class="f">Username<input name="username" required maxlength="40" autocapitalize="none" spellcheck="false"></label>
+        <label class="f">Password (10+ characters)<input name="password" type="password" required minlength="10" autocomplete="new-password"></label>
+        <button class="primary" style="align-self:end">Add viewer</button>
+      </form>
+      <div class="status" id="auStatus"></div>
+      <p class="small muted">Viewers sign in at <b>${esc(location.origin)}/admin</b>.</p>
+    </div>
+    <div class="panel scroll">
+      <h2>Viewers</h2>
+      ${d.users.length ? `<table><thead><tr><th>Name</th><th>Username</th><th>Status</th><th>Last login</th><th></th></tr></thead><tbody>
+      ${d.users.map((u) => `<tr data-uid="${u.id}"><td>${esc(u.name)}</td><td>${esc(u.username)}</td><td>${u.active ? '<span class="badge ok">active</span>' : '<span class="badge bad">turned off</span>'}</td><td class="small">${when(u.last_login_at)}</td>
+        <td><div class="row"><button class="quiet" data-u="toggle">${u.active ? 'Turn off' : 'Turn on'}</button><button class="quiet" data-u="reset">New password</button><button class="danger" data-u="delete">Delete</button></div>
+        <form class="row" data-reset hidden style="margin-top:8px"><input type="password" name="pw" placeholder="New password (10+)" minlength="10" required autocomplete="new-password"><button>Set</button></form></td></tr>`).join('')}
+      </tbody></table>` : '<p class="muted">No viewers yet.</p>'}
+    </div>`;
+  $('#addUser').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, st = $('#auStatus');
+    try {
+      await api('/api/admin/users', { action: 'create', name: f.name.value, username: f.username.value, password: f.password.value });
+      f.password.value = ''; toast('Viewer added'); loadUsers();
+    } catch (err) { st.className = 'status err'; st.textContent = err.message; }
+  };
+  el.querySelectorAll('tr[data-uid]').forEach((tr) => {
+    const id = Number(tr.dataset.uid), u = d.users.find((x) => x.id === id);
+    tr.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-u]'); if (!b) return;
+      const run = async (body, msg) => { try { await api('/api/admin/users', body); toast(msg); loadUsers(); } catch (err) { toast(err.message, true); } };
+      if (b.dataset.u === 'toggle') run({ action: 'set-active', id, active: !u.active }, u.active ? 'Turned off and signed out' : 'Turned on');
+      if (b.dataset.u === 'delete') confirmClick(b, 'Click again to delete', () => run({ action: 'delete', id }, 'Viewer deleted'));
+      if (b.dataset.u === 'reset') { const f = tr.querySelector('[data-reset]'); f.hidden = !f.hidden; if (!f.hidden) f.pw.focus(); }
+    });
+    tr.querySelector('[data-reset]').onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api('/api/admin/users', { action: 'reset-password', id, password: e.target.pw.value }); toast('Password changed; they were signed out'); loadUsers(); }
+      catch (err) { toast(err.message, true); }
+    };
+  });
+}
+
+/* ---------- SECURITY CHECK ---------- */
+function showSecurity() {
+  const el = $('#tab-security');
+  if (el.dataset.ready) return;
+  el.dataset.ready = '1';
+  el.innerHTML = `<div class="panel"><h2>Security check</h2>
+    <p class="small muted" style="margin-top:0">Runs on the live server: makes a temporary viewer account, tries every owner page and action with it and while logged out, checks the viewer page shows counts only, and checks private song files cannot be downloaded without a paid purchase. Everything it creates is deleted afterwards.</p>
+    <button class="primary" id="runCheck">Run security check</button> <span class="status" id="scStatus"></span></div>
+    <div id="scResults"></div>`;
+  $('#runCheck').onclick = async () => {
+    const st = $('#scStatus'); st.className = 'status'; st.textContent = 'Running…';
+    try {
+      const r = await api('/api/admin/selfcheck', {});
+      const passed = r.results.filter((x) => x.pass).length;
+      st.className = 'status ' + (r.passed ? 'good' : 'err');
+      st.textContent = r.passed ? `All ${r.results.length} checks passed` : `${r.results.length - passed} of ${r.results.length} checks FAILED`;
+      $('#scResults').innerHTML = `<div class="panel scroll"><table><thead><tr><th></th><th>Check</th><th>Result</th></tr></thead><tbody>${r.results.map((x) => `<tr><td>${x.pass ? '<span class="badge ok">PASS</span>' : '<span class="badge bad">FAIL</span>'}</td><td>${esc(x.name)}</td><td class="small muted">${esc(x.detail || '')}</td></tr>`).join('')}</tbody></table><p class="small muted">Ran ${when(r.ranAt)}</p></div>`;
+    } catch (e) { st.className = 'status err'; st.textContent = e.message; }
+  };
+}
+
+loadSongs();
+})();
+</script>
+</body>
+</html>

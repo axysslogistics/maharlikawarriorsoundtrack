@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Your downloads · The Maharlika Warrior soundtrack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--band:#141821;--ink:#f3efe6;--mute:#b9b2a3;--gold:#d9a640;--fire:#ff6a1a;--line:#2a2f3b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at 70% 0%,#3a1a08 0%,var(--bg) 55%);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:760px;margin:0 auto;padding:28px max(18px,env(safe-area-inset-left)) 60px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+header img{width:52px;height:52px;border-radius:8px}
+h1{font:clamp(34px,7vw,52px)/1.05 Anton,Impact,sans-serif;margin:0 0 8px;letter-spacing:.01em}
+h2{font:24px Anton,Impact,sans-serif;margin:0;letter-spacing:.01em}
+p{margin:0 0 12px}
+.muted{color:var(--mute)}
+.test{background:var(--gold);color:#111;font-weight:800;padding:8px 14px;border-radius:10px;margin-bottom:16px}
+.main{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--band);border:1.5px solid var(--gold);border-radius:14px;padding:18px;margin:18px 0}
+.song{background:var(--band);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.song .head{display:flex;gap:12px;align-items:baseline;margin-bottom:10px}
+.song .n{font:26px Anton,Impact,sans-serif;color:var(--gold);min-width:32px}
+.song small{display:block;color:var(--mute)}
+.btns{display:grid;gap:8px}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:48px;padding:10px 18px;border-radius:12px;border:0;cursor:pointer;text-align:left;display:flex;align-items:center;gap:10px;width:100%}
+button.dl{background:var(--fire);color:#fff}
+button.big{background:var(--fire);color:#fff;font-size:18px;min-height:56px;width:auto;border-radius:999px;padding:12px 26px}
+button.zip{background:transparent;color:var(--mute);border:1px solid var(--line);min-height:38px;font-size:14px;width:auto;border-radius:999px;padding:6px 14px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button[disabled]{opacity:.6;cursor:wait}
+.st{font-size:14px;color:var(--mute);min-height:1.3em;margin-top:6px}
+.st.err{color:#ff9b7a}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes s{to{transform:rotate(360deg)}}
+footer{margin-top:28px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="/img/crownluv.jpg" alt="CrownLuv Entertainment logo"><div class="muted">The Maharlika Warrior · Official soundtrack</div></header>
+  <div id="app"><p><span class="spin"></span>Loading your downloads…</p></div>
+  <footer>10% of every song goes to Selah Freedom to fight trafficking. Keep your email: this page link keeps working for you.</footer>
+</div>
+<script src="/vendor/fflate.min.js" defer></script>
+<script>
+(() => {
+  const app = document.getElementById('app');
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  // The personal token arrives in the address after "#" (from the email) or as ?t= (from the payment page).
+  let token = location.hash.slice(1);
+  const qp = new URLSearchParams(location.search).get('t');
+  if (!token && qp) { token = qp; history.replaceState(null, '', location.pathname + '#' + token); }
+  if (!token) { app.innerHTML = '<h1>Link not found</h1><p>Please open the link from your purchase email.</p>'; return; }
+
+  const post = async (path, body) => {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token }, body)) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(d.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
+    return d;
+  };
+
+  function startDownload(url) {
+    const a = document.createElement('a');
+    a.href = url; a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  async function withButton(btn, st, fn) {
+    btn.disabled = true; st.className = 'st'; st.textContent = '';
+    try { await fn(); } catch (e) { st.className = 'st err'; st.textContent = e.message; }
+    finally { btn.disabled = false; }
+  }
+
+  let tries = 0;
+  async function load() {
+    let d;
+    try { d = await post('/api/purchase/view', {}); }
+    catch (e) {
+      app.innerHTML = e.status === 404 ? '<h1>Link not valid</h1><p>This download link is not valid. Please use the link from your purchase email.</p>' : `<h1>Please try again</h1><p>${esc(e.message)}</p>`;
+      return;
+    }
+    if (d.status !== 'paid') {
+      if (d.status === 'failed') { app.innerHTML = '<h1>Payment not completed</h1><p>Your payment did not go through, so nothing was charged. You can go back to the store and try again.</p><p><a href="/#album" style="color:var(--gold)">Back to the store</a></p>'; return; }
+      tries++;
+      app.innerHTML = tries < 40
+        ? '<h1>Almost there…</h1><p><span class="spin"></span>We are confirming your payment with the bank. This page will update by itself in a moment.</p>'
+        : '<h1>Still confirming</h1><p>Your payment is taking longer than usual to confirm. You will get an email with your download link as soon as it is confirmed. You can also reload this page later.</p>';
+      if (tries < 40) setTimeout(load, 3000);
+      return;
+    }
+    render(d);
+  }
+
+  function render(d) {
+    const album = d.kind === 'album';
+    app.innerHTML = `
+      ${d.isTest ? '<div class="test">TEST PURCHASE. No money was charged.</div>' : ''}
+      <h1>Your downloads</h1>
+      <p class="muted">${album ? `The full album: ${d.items.length} songs.` : `${d.items.length} song${d.items.length === 1 ? '' : 's'}.`} Tap a button and the MP3 saves straight to your Downloads.</p>
+      ${album ? `<div class="main">${d.albumZip ? `<button class="big" id="albumZip">⬇ Download the full album (zip)</button>` : '<span class="muted">The album zip is being updated. Use the buttons below for each song.</span>'}<div class="st" id="albumSt" style="flex-basis:100%"></div></div>` : ''}
+      ${d.items.map((s) => `
+        <div class="song" data-song="${s.songId}">
+          <div class="head"><span class="n">${String(s.n).padStart(2, '0')}</span><div><b>${esc(s.title)}</b><small>${esc(s.credit || '')}</small></div></div>
+          <div class="btns">
+            ${s.files.map((f) => `<button class="dl" data-track="${f.track}">⬇ ${esc(f.name)}</button>`).join('')}
+            ${s.files.length > 1 && !album ? `<div><button class="zip" data-track="zip">Download all as zip</button></div>` : ''}
+          </div>
+          <div class="st"></div>
+        </div>`).join('')}`;
+    const az = document.getElementById('albumZip');
+    if (az) az.onclick = () => withButton(az, document.getElementById('albumSt'), async () => { startDownload((await post('/api/purchase/link', { album: true })).url); });
+    app.querySelectorAll('.song').forEach((card) => {
+      const songId = Number(card.dataset.song), st = card.querySelector('.st');
+      card.querySelectorAll('button[data-track]').forEach((btn) => btn.onclick = () => withButton(btn, st, async () => {
+        if (btn.dataset.track === 'zip') {
+          st.textContent = 'Preparing zip…';
+          const { files } = await post('/api/purchase/link', { songId, track: 'zip' });
+          const entries = {};
+          for (const f of files) {
+            const r = await fetch(f.url); if (!r.ok) throw new Error('Download failed. Please try again.');
+            entries[f.name] = [new Uint8Array(await r.arrayBuffer()), { level: 0 }];
+          }
+          const zipped = fflate.zipSync(entries);
+          const title = card.querySelector('b').textContent.replace(/[\\/:*?"<>|]/g, '');
+          const url = URL.createObjectURL(new Blob([zipped], { type: 'application/zip' }));
+          const a = document.createElement('a'); a.href = url; a.download = title + '.zip';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          st.textContent = '';
+        } else {
+          startDownload((await post('/api/purchase/link', { songId, track: Number(btn.dataset.track) })).url);
+        }
+      }));
+    });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

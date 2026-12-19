@@ -1,0 +1,19 @@
+{
+  "name": "maharlikawarriorsoundtrack",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "test": "node tests/run.mjs",
+    "make-secrets": "node scripts/make-secrets.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "aws4fetch": "^1.0.20"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.0",
+    "fflate": "^0.8.2",
+    "lamejs": "^1.2.1"
+  }
+}

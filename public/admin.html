@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--band:#141821;--ink:#f3efe6;--mute:#b9b2a3;--gold:#d9a640;--fire:#ff6a1a;--line:#2a2f3b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;padding:20px}
+form{width:min(380px,100%);background:var(--band);border:1px solid var(--line);border-radius:14px;padding:26px;display:grid;gap:14px}
+h1{margin:0;font:28px Anton,Impact,sans-serif;letter-spacing:.01em}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+input{font:16px Inter,system-ui,sans-serif;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;border:0;border-radius:999px;background:var(--fire);color:#fff;cursor:pointer}
+button[disabled]{opacity:.6;cursor:wait}
+#msg{min-height:1.5em;color:#ff9b7a;font-size:14px;margin:0}
+</style>
+</head>
+<body>
+<form id="f" hidden>
+  <h1>Sign in</h1>
+  <label>Username<input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Password<input id="p" name="password" type="password" autocomplete="current-password" required></label>
+  <button id="go">Sign in</button>
+  <p id="msg" role="alert"></p>
+</form>
+<script>
+(async () => {
+  const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
+  async function loadApp(role) {
+    const r = await fetch(role === 'admin' ? '/api/admin/app' : '/api/viewer/app', { credentials: 'same-origin' });
+    if (!r.ok) { f.hidden = false; msg.textContent = 'Could not open your page. Please sign in again.'; return; }
+    const html = await r.text();
+    document.open(); document.write(html); document.close();
+  }
+  try {
+    const me = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (me.ok) { const d = await me.json(); return loadApp(d.role); }
+  } catch (e) {}
+  f.hidden = false;
+  document.getElementById('u').focus();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    msg.textContent = ''; go.disabled = true;
+    try {
+      const r = await fetch('/api/auth/login', {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: f.username.value, password: f.password.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = d.error || 'Sign-in failed.'; f.password.value = ''; return; }
+      f.password.value = '';
+      await loadApp(d.role);
+    } catch (err) {
+      msg.textContent = 'Network problem. Please try again.';
+    } finally { go.disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>
