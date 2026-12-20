@@ -93,11 +93,13 @@ for (const [m, p, b] of ownerCalls) {
 }
 const s1 = await one(`SELECT title, removed FROM songs WHERE id = 1`);
 check('Refused viewer actions changed nothing', s1.title === 'Traffik N Sex' && !s1.removed);
-const vc = await call('GET', '/api/viewer/counts', { cookie: viewer });
-check('Viewer counts page works', vc.status === 200);
-check('Viewer data has only titles, singles and albums', Object.keys(vc.json).sort().join() === 'albums,songs' && vc.json.songs.every((r) => Object.keys(r).sort().join() === 'singles,title'));
+const vc = await call('GET', '/api/viewer/sales', { cookie: viewer });
+check('Viewer sales page works', vc.status === 200);
+check('Viewer data is the sales summary only', Object.keys(vc.json).sort().join() === 'albums,singles,songs,split,total' && vc.json.songs.every((r) => Object.keys(r).sort().join() === 'downloads,removed,revenueCents,singles,title'), Object.keys(vc.json).join());
+check('Viewer cannot post to the sales page', (await call('POST', '/api/viewer/sales', { cookie: viewer, body: {} })).status === 405);
 const vapp = await call('GET', '/api/viewer/app', { cookie: viewer });
-check('Viewer page has no edit controls or admin calls', vapp.status === 200 && !/\/api\/admin|<input|<textarea|<select/i.test(vapp.text));
+check('Viewer page has no edit controls, tabs or admin calls', vapp.status === 200 && !/\/api\/admin|<input|<textarea|<select|<form|data-tab|Security check/i.test(vapp.text) && vapp.text.includes('Revenue split') && vapp.text.includes('Single downloads'));
+check('Owner Sales tab and viewer page share the same layout code', (await call('GET', '/api/admin/app', { cookie: admin })).text.includes(vapp.text.match(/function renderSalesSummary[\s\S]*?\n}\n/)[0]));
 
 // ---------- rate limiting ----------
 for (let i = 0; i < 5; i++) await call('POST', '/api/auth/login', { body: { username: 'pat', password: 'nope-nope-nope' } });
@@ -137,11 +139,11 @@ check('Download page shows the song with one button per uploaded file', view.jso
 await upload(admin, 1, 'interlude');
 view = await call('POST', '/api/purchase/view', { body: { token } });
 check('After the interlude is uploaded, the page shows both files', view.json.items[0].files.map((f) => f.name).join('|') === '01 Traffik N Sex (Interlude).mp3|02 Traffik N Sex.mp3');
-let lk = await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 2 } });
+let lk = await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 2, visit: 'visit-aaaa-0001' } });
 check('Buyer gets a signed, time-limited link with the right file name', lk.status === 200 && /exp=\d+&sig=/.test(lk.json.url) && lk.json.url.includes(encodeURIComponent('02 Traffik N Sex.mp3')));
 const exp = Number(new URL(lk.json.url).searchParams.get('exp')) - Date.now() / 1000;
 check('Download links expire after about 10 minutes', exp > 500 && exp <= 600, exp);
-lk = await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 'zip' } });
+lk = await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 'zip', visit: 'visit-aaaa-0001' } });
 check('"Download all as zip" gets both files', lk.status === 200 && lk.json.files.length === 2);
 check('Buyer cannot download a song they did not buy', (await call('POST', '/api/purchase/link', { body: { token, songId: 2, track: 2 } })).status === 403);
 check('Buyer cannot get the album zip from a single-song purchase', (await call('POST', '/api/purchase/link', { body: { token, album: true } })).status === 403);
@@ -155,10 +157,19 @@ check('Split for one $0.99 song: Selah 9.9¢, G3K 19.8¢, fees 18.465¢, CrownLu
 const three = splitOrder(297);
 check('Card fee $0.15 is charged once per order, not per song', Math.abs(three.fees - (297 * 0.035 + 15)) < 1e-9);
 let sales = await call('GET', '/api/admin/sales?includeTest=1', { cookie: admin });
-check('Sales shows the test sale and downloads', sales.json.split.orders === 1 && sales.json.perSong[0].singles === 1 && sales.json.perSong[0].dl_mastered === 1 && sales.json.perSong[0].dl_zip === 1, JSON.stringify(sales.json.perSong[0]));
+check('Sales shows the test sale: 1 single, $0.99', sales.json.total.orders === 1 && sales.json.singles.sold === 1 && sales.json.singles.revenueCents === 99 && sales.json.songs[0].singles === 1 && sales.json.songs[0].revenueCents === 99, JSON.stringify(sales.json.songs[0]));
+check('MP3 and zip in the same visit count as one single download', sales.json.songs[0].downloads === 1, sales.json.songs[0].downloads);
+await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 1, visit: 'visit-bbbb-0002' } });
+await call('POST', '/api/purchase/link', { body: { token, songId: 1, track: 2, visit: 'visit-bbbb-0002' } });
+sales = await call('GET', '/api/admin/sales?includeTest=1', { cookie: admin });
+check('Both MP3s one at a time in a new visit count once more (2 total)', sales.json.songs[0].downloads === 2 && sales.json.albums.downloads === 0, sales.json.songs[0].downloads);
+check('Owner sales has no old download columns', !('perSong' in sales.json) && !/dl_|interlude_downloads|zip_downloads/.test(JSON.stringify(sales.json)));
 sales = await call('GET', '/api/admin/sales', { cookie: admin });
-check('Test purchases are left out of real totals by default', sales.json.split.orders === 0);
-check('Viewer counts leave out test purchases', (await call('GET', '/api/viewer/counts', { cookie: viewer })).json.songs[0].singles === 0);
+check('Test purchases are left out of real totals by default', sales.json.total.orders === 0 && sales.json.songs[0].singles === 0);
+const vs0 = (await call('GET', '/api/viewer/sales', { cookie: viewer })).json;
+check('Viewer sales leave out test purchases', vs0.songs[0].singles === 0 && vs0.total.orders === 0);
+const pickS = (x) => JSON.stringify({ total: x.total, albums: x.albums, singles: x.singles, split: x.split, songs: x.songs });
+check('Viewer sees the same numbers as the owner', pickS(vs0) === pickS(sales.json));
 
 // ---------- unpaid orders ----------
 const ref = crypto.randomBytes(18).toString('base64url');
@@ -189,7 +200,9 @@ wh = await call('POST', '/api/payments/webhook', { raw: body, headers: { 'conten
 globalThis.fetch = saved;
 check('Webhook with a valid signature (and confirmed with Clover) unlocks the order', wh.status === 200 && cloverAsked && (await one(`SELECT status FROM orders WHERE id=$1`, [pend.id])).status === 'paid', wh.text);
 check('The buyer is emailed after the webhook', H.outbox.at(-1).to === 'p@example.com');
-check('Real sale shows in viewer counts', (await call('GET', '/api/viewer/counts', { cookie: viewer })).json.songs[0].singles === 1);
+const vs1 = (await call('GET', '/api/viewer/sales', { cookie: viewer })).json;
+check('Real sale shows on the viewer page with dollars and split', vs1.songs[0].singles === 1 && vs1.singles.revenueCents === 99 && vs1.total.grossCents === 99 && Math.abs(vs1.split.selah - 9.9) < 1e-9 && Math.abs(vs1.split.crownluv - 50.835) < 1e-9, JSON.stringify(vs1.total));
+check('Viewer page still matches the owner page after a real sale', pickS(vs1) === pickS((await call('GET', '/api/admin/sales', { cookie: admin })).json));
 for (const k of ['PAYMENTS_PROVIDER', 'CLOVER_ENV', 'CLOVER_MERCHANT_ID', 'CLOVER_PRIVATE_TOKEN', 'CLOVER_WEBHOOK_SECRET']) delete process.env[k];
 
 // ---------- album ----------
@@ -207,8 +220,13 @@ fakeUpload(plan.json.key, 5000);
 const done = await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'album-done', key: plan.json.key, sig: plan.json.sig } });
 check('Album zip saved', done.status === 200, done.text);
 view = await call('POST', '/api/purchase/view', { body: { token: atoken } });
-lk = await call('POST', '/api/purchase/link', { body: { token: atoken, album: true } });
+lk = await call('POST', '/api/purchase/link', { body: { token: atoken, album: true, visit: 'visit-cccc-0003' } });
 check('Album buyer gets the zip', view.json.albumZip === true && lk.status === 200 && lk.json.url.includes(encodeURIComponent('The Maharlika Warrior Soundtrack.zip')));
+for (const sid of [1, 2, 3]) for (const track of [1, 2]) await call('POST', '/api/purchase/link', { body: { token: atoken, songId: sid, track, visit: 'visit-dddd-0004' } });
+await call('POST', '/api/purchase/link', { body: { token: atoken, songId: 4, track: 'zip', visit: 'visit-dddd-0004' } });
+sales = await call('GET', '/api/admin/sales?includeTest=1', { cookie: admin });
+check('Album downloads: zip in one visit + file by file in another = 2', sales.json.albums.downloads === 2 && sales.json.albums.sold === 1 && sales.json.albums.revenueCents === 1199, sales.json.albums.downloads);
+check('Album file-by-file downloads do not count as single downloads', sales.json.songs.find((r) => r.title === 'Picture Perfect').downloads === 0 && sales.json.songs[0].downloads === 2);
 await upload(admin, 5, 'mastered');
 check('Replacing a song marks the album zip out of date', (await call('POST', '/api/purchase/link', { body: { token: atoken, album: true } })).status === 409);
 
@@ -251,7 +269,7 @@ check('Deleting a placeholder or sample is not allowed through delete-file', (aw
 
 // ---------- deactivate / delete viewer ----------
 await call('POST', '/api/admin/users', { cookie: admin, body: { action: 'set-active', id: 1, active: false } });
-check('Turned-off viewer is signed out immediately', (await call('GET', '/api/viewer/counts', { cookie: viewer })).status === 401);
+check('Turned-off viewer is signed out immediately', (await call('GET', '/api/viewer/sales', { cookie: viewer })).status === 401);
 check('Turned-off viewer cannot log in', (await call('POST', '/api/auth/login', { body: { username: 'pat', password: vpass } })).status === 401);
 await call('POST', '/api/admin/users', { cookie: admin, body: { action: 'delete', id: 1 } });
 check('Viewer can be deleted', (await call('GET', '/api/admin/users', { cookie: admin })).json.users.length === 0);

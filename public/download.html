@@ -56,8 +56,10 @@ footer{margin-top:28px;color:var(--mute);font-size:14px}
   if (!token && qp) { token = qp; history.replaceState(null, '', location.pathname + '#' + token); }
   if (!token) { app.innerHTML = '<h1>Link not found</h1><p>Please open the link from your purchase email.</p>'; return; }
 
+  // One id per visit to this page: downloads in the same visit count once on the sales page.
+  const visit = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
   const post = async (path, body) => {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token }, body)) });
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token, visit }, body)) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(d.error || 'Something went wrong. Please try again.'); e.status = r.status; throw e; }
     return d;

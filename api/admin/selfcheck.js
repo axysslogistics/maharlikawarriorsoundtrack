@@ -1,10 +1,11 @@
 // Master admin only: security self-check against the real deployed server code.
 // Creates a temporary viewer account + session, tries every owner action with it and with
-// no login at all, checks the viewer page shows counts only, checks that private files
+// no login at all, checks the viewer gets only the read-only sales page (same numbers as the
+// owner, no buyer details, no edit controls), checks that private files
 // cannot be fetched without a signed link or a paid purchase, then deletes everything it made.
 import crypto from 'node:crypto';
 import { adminPost } from '../../lib/route.js';
-import { json, originOf } from '../../lib/http.js';
+import { json, originOf, getCookie } from '../../lib/http.js';
 import { q, one } from '../../lib/db.js';
 import { COOKIE, createTemporarySession, deleteSessionToken, hashPassword } from '../../lib/auth.js';
 import { tokenFor } from '../../lib/orders.js';
@@ -15,7 +16,8 @@ import * as users from './users.js';
 import * as app from './app.js';
 import * as self from './selfcheck.js';
 import * as viewerApp from '../viewer/app.js';
-import * as viewerCounts from '../viewer/counts.js';
+import * as viewerSales from '../viewer/sales.js';
+import { salesSummary } from '../../lib/sales.js';
 import * as catalog from '../catalog.js';
 import * as purchaseView from '../purchase/view.js';
 import * as purchaseLink from '../purchase/link.js';
@@ -53,12 +55,18 @@ export const POST = adminPost(async (request) => {
     ['Get a private file link', '/api/admin/songs', 'POST', songs.POST, { action: 'file-url', id: sid, kind: 'mastered' }],
     ['Delete a sample', '/api/admin/songs', 'POST', songs.POST, { action: 'delete-sample', id: sid }],
     ['Delete a private song file', '/api/admin/songs', 'POST', songs.POST, { action: 'delete-file', id: sid, kind: 'interlude' }],
+    ['Save an uploaded file', '/api/admin/songs', 'POST', songs.POST, { action: 'upload-done', id: sid, kind: 'mastered', key: 'x' }],
     ['Album zip plan', '/api/admin/songs', 'POST', songs.POST, { action: 'album-plan' }],
+    ['Save the album zip', '/api/admin/songs', 'POST', songs.POST, { action: 'album-done', key: 'x', sig: 'x' }],
     ['Sales and revenue', '/api/admin/sales', 'GET', sales.GET],
     ['Create a test purchase', '/api/admin/sales', 'POST', sales.POST, { action: 'test-purchase', cart: ['album'], email: 'x@example.com' }],
     ['Clear test purchases', '/api/admin/sales', 'POST', sales.POST, { action: 'clear-tests' }],
+    ['Resend a buyer email', '/api/admin/sales', 'POST', sales.POST, { action: 'resend-email', orderId: 0 }],
+    ['Open a buyer download page', '/api/admin/sales', 'POST', sales.POST, { action: 'open-link', orderId: 0 }],
     ['User list', '/api/admin/users', 'GET', users.GET],
     ['Create a user', '/api/admin/users', 'POST', users.POST, { action: 'create', name: 'x', username: 'xx-viewer', password: 'xxxxxxxxxxxx' }],
+    ['Turn a user on or off', '/api/admin/users', 'POST', users.POST, { action: 'set-active', id: 0, active: true }],
+    ['Change a user password', '/api/admin/users', 'POST', users.POST, { action: 'reset-password', id: 0, password: 'xxxxxxxxxxxx' }],
     ['Delete a user', '/api/admin/users', 'POST', users.POST, { action: 'delete', id: 0 }],
     ['Run the security check', '/api/admin/selfcheck', 'POST', self.POST, {}],
   ];
@@ -83,21 +91,35 @@ export const POST = adminPost(async (request) => {
     const rf = await songs.GET(mk('/api/admin/songs', 'GET', fake));
     add('Made-up session cookie is refused', rf.status === 401, `server answered ${rf.status}`);
 
-    // Viewer sees counts only.
-    const rc = await viewerCounts.GET(mk('/api/viewer/counts', 'GET', viewerToken));
+    // Viewer gets the read-only sales page: same numbers as the owner, nothing else.
+    const rc = await viewerSales.GET(mk('/api/viewer/sales', 'GET', viewerToken));
     const data = rc.status === 200 ? await rc.json() : null;
-    const topOk = data && Object.keys(data).sort().join(',') === 'albums,songs';
-    const rowsOk = data && data.songs.every((r) => Object.keys(r).sort().join(',') === 'singles,title');
-    add('Viewer can open their counts page', rc.status === 200, `server answered ${rc.status}`);
-    add('Viewer data is counts only (song title, singles sold, albums sold)', topOk && rowsOk, data ? `fields: ${Object.keys(data).join(', ')}` : '');
-    const text = data ? JSON.stringify(data) : '';
-    add('Viewer data has no dollar amounts, emails or file links', !/[$@]|cents|price|revenue|songs\//i.test(text), '');
+    add('Viewer can open the read-only sales numbers', rc.status === 200, `server answered ${rc.status}`);
+    const keys = (o) => Object.keys(o || {}).sort().join(',');
+    const shapeOk = data && keys(data) === 'albums,singles,songs,split,total' &&
+      keys(data.total) === 'grossCents,orders' && keys(data.albums) === 'downloads,revenueCents,sold' &&
+      keys(data.singles) === 'revenueCents,sold' && keys(data.split) === 'crownluv,fees,g3k,gross,selah' &&
+      data.songs.every((r) => keys(r) === 'downloads,removed,revenueCents,singles,title');
+    add('Viewer data is the sales summary only (totals, split, per song, album)', shapeOk, data ? `fields: ${keys(data)}` : '');
+    // Song titles are left out of this scan: they are chosen by the owner and could contain any word.
+    const text = data ? JSON.stringify({ ...data, songs: data.songs.map((r) => ({ ...r, title: '' })) }) : '';
+    add('Viewer data has no buyer emails or names, order details, file links or payment details', !/@|email|buyer|"ref"|order_id|songs\/|album\/|cloudflarestorage|clover|merchant|token|secret|key/i.test(text), '');
+    const ownerToken = getCookie(request, COOKIE);
+    const ro = await sales.GET(mk('/api/admin/sales', 'GET', ownerToken));
+    const owner = ro.status === 200 ? await ro.json() : null;
+    const pick = (x) => x && JSON.stringify({ total: x.total, albums: x.albums, singles: x.singles, split: x.split, songs: x.songs });
+    add('Viewer sees the same numbers as the owner Sales page', owner && pick(owner) === pick(data), owner ? '' : `owner page answered ${ro.status}`);
+    add('Viewer numbers match a fresh calculation', pick(await salesSummary({ includeTest: false })) === pick(data), '');
+    add('The viewer sales address accepts reading only (no write actions exist)', typeof viewerSales.POST === 'undefined' && typeof viewerApp.POST === 'undefined', '');
     const rva = await viewerApp.GET(mk('/api/viewer/app', 'GET', viewerToken));
     const vhtml = rva.status === 200 ? await rva.text() : '';
     add('Viewer page loads', rva.status === 200, `server answered ${rva.status}`);
-    add('Viewer page has no edit controls or admin calls', !/\/api\/admin|<input|<textarea|<select|contenteditable/i.test(vhtml), '');
-    const rvn = await viewerCounts.GET(mk('/api/viewer/counts', 'GET', null));
-    add('Logged-out visitor blocked: viewer counts', rvn.status === 401, `server answered ${rvn.status}`);
+    add('Viewer page has no edit controls, uploads or admin calls', !/\/api\/admin|<input|<textarea|<select|<form|contenteditable|type="file"|upload/i.test(vhtml), '');
+    add('Viewer page has no Songs, Users or Security check tabs', !/data-tab|Security check|tab-songs|tab-users/i.test(vhtml), '');
+    const rvn = await viewerSales.GET(mk('/api/viewer/sales', 'GET', null));
+    add('Logged-out visitor blocked: viewer sales numbers', rvn.status === 401, `server answered ${rvn.status}`);
+    const rvp = await viewerApp.GET(mk('/api/viewer/app', 'GET', null));
+    add('Logged-out visitor blocked: viewer page', rvp.status === 401, `server answered ${rvp.status}`);
 
     // Public catalog never exposes private files.
     const rcat = await catalog.GET(mk('/api/catalog', 'GET', null));

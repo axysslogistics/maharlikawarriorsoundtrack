@@ -520,6 +520,7 @@ async function buildZip(manual) {
 }
 
 /* ---------- SALES ---------- */
+/*@include sales-view.js*/
 let includeTest = false, lastTest = null;
 async function loadSales() {
   const el = $('#tab-sales');
@@ -527,7 +528,6 @@ async function loadSales() {
   let d, songs;
   try { [d, songs] = await Promise.all([api('/api/admin/sales' + (includeTest ? '?includeTest=1' : '')), S ? Promise.resolve(S) : api('/api/admin/songs')]); S = songs; }
   catch (e) { el.innerHTML = '<p class="status err">' + esc(e.message) + '</p>'; return; }
-  const sp = d.split;
   const sellable = S.songs.filter((s) => s.sellable && !s.removed);
   el.innerHTML = `
     <div class="panel">
@@ -535,28 +535,7 @@ async function loadSales() {
         <label class="row small"><input type="checkbox" id="incTest" ${includeTest ? 'checked' : ''}> Include test purchases (${d.testOrders})</label></div>
       ${includeTest ? '<p class="small" style="color:var(--gold)">Showing test purchases too. These are not real money.</p>' : ''}
     </div>
-    <div class="cards">
-      <div class="card"><b>${money(sp.gross)}</b><span>Total sales · ${sp.orders} order${sp.orders === 1 ? '' : 's'}</span></div>
-      <div class="card"><b>${d.album.sold}</b><span>Album bundles sold · ${money(d.album.revenue_cents)}</span></div>
-      <div class="card"><b>${d.perSong.reduce((a, r) => a + r.singles, 0)}</b><span>Singles sold</span></div>
-      <div class="card"><b>${d.album.zip_downloads}</b><span>Album zip downloads</span></div>
-    </div>
-    <div class="panel">
-      <h2>Revenue split: owed to date</h2>
-      <table><tbody>
-        <tr><td>Selah Freedom <span class="muted small">(10% of total sales)</span></td><td class="n"><b>${money(sp.selah)}</b></td></tr>
-        <tr><td>Graphics 3K <span class="muted small">(20% of total sales)</span></td><td class="n"><b>${money(sp.g3k)}</b></td></tr>
-        <tr><td>TD Bank card fees <span class="muted small">(3.5% + $0.15 per order)</span></td><td class="n"><b>${money(sp.fees)}</b></td></tr>
-        <tr><td>CrownLuv Entertainment <span class="muted small">(remainder)</span></td><td class="n"><b>${money(sp.crownluv)}</b></td></tr>
-        <tr><td class="muted">Total</td><td class="n muted">${money(sp.gross)}</td></tr>
-      </tbody></table>
-    </div>
-    <div class="panel scroll">
-      <h2>Per song</h2>
-      <table><thead><tr><th>Song</th><th class="n">Singles sold</th><th class="n">Singles revenue</th><th class="n">Interlude downloads</th><th class="n">Full song downloads</th><th class="n">Song zip downloads</th></tr></thead>
-      <tbody>${d.perSong.map((r) => `<tr><td>${esc(r.title)}${r.removed ? ' <span class="badge bad">removed</span>' : ''}</td><td class="n">${r.singles}</td><td class="n">${money(r.revenue_cents)}</td><td class="n">${r.dl_interlude}</td><td class="n">${r.dl_mastered}</td><td class="n">${r.dl_zip}</td></tr>`).join('')}</tbody></table>
-      <p class="small muted">Downloads count every song file downloaded, from singles and album purchases.</p>
-    </div>
+    ${renderSalesSummary(d)}
     <div class="panel">
       <h2>Test purchase</h2>
       <p class="small muted" style="margin-top:0">Creates a purchase marked TEST (no money), sends the real download email, and opens the buyer's download page, so you can check everything end to end. Only songs that can be bought are listed.</p>
@@ -618,7 +597,7 @@ async function loadUsers() {
   el.innerHTML = `
     <div class="panel">
       <h2>Add a viewer</h2>
-      <p class="small muted" style="margin-top:0">Viewers see one read-only page: singles sold per song and album bundles sold. No money, prices, uploads, settings or user list.</p>
+      <p class="small muted" style="margin-top:0">Viewers (for example Selah Freedom or CrownLuv Entertainment) see one read-only page: a copy of the Sales page with the same numbers you see. That is total sales and orders, albums and singles sold with dollars, the full revenue split for every party, the per song table and the album line. They cannot see songs, uploads, users, the security check, settings, payment details, buyer names or emails, or individual orders, and they cannot change anything.</p>
       <form id="addUser" class="row" autocomplete="off">
         <label class="f">Name<input name="name" required maxlength="80"></label>
         <label class="f">Username<input name="username" required maxlength="40" autocapitalize="none" spellcheck="false"></label>
@@ -667,7 +646,7 @@ function showSecurity() {
   if (el.dataset.ready) return;
   el.dataset.ready = '1';
   el.innerHTML = `<div class="panel"><h2>Security check</h2>
-    <p class="small muted" style="margin-top:0">Runs on the live server: makes a temporary viewer account, tries every owner page and action with it and while logged out, checks the viewer page shows counts only, and checks private song files cannot be downloaded without a paid purchase. Everything it creates is deleted afterwards.</p>
+    <p class="small muted" style="margin-top:0">Runs on the live server: makes a temporary viewer account, tries every owner page and action with it and while logged out, checks the viewer gets only the read-only sales page (no buyer details or edit controls), and checks private song files cannot be downloaded without a paid purchase. Everything it creates is deleted afterwards.</p>
     <button class="primary" id="runCheck">Run security check</button> <span class="status" id="scStatus"></span></div>
     <div id="scResults"></div>`;
   $('#runCheck').onclick = async () => {

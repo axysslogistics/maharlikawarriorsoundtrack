@@ -23,7 +23,7 @@ export const ROUTES = {
   '/api/admin/users': '../api/admin/users.js',
   '/api/admin/selfcheck': '../api/admin/selfcheck.js',
   '/api/viewer/app': '../api/viewer/app.js',
-  '/api/viewer/counts': '../api/viewer/counts.js',
+  '/api/viewer/sales': '../api/viewer/sales.js',
 };
 
 export async function setup({ s3Base = 'http://fake-s3.local/_s3' } = {}) {
