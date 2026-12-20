@@ -259,6 +259,7 @@ function fileBox(s, kind, label, info) {
     <div class="row">
       <button data-act="pick" data-kind="${kind}">${info ? 'Replace…' : 'Upload…'}</button>
       ${info ? `<button class="quiet" data-act="play" data-kind="${kind}">▶ Play</button>` : ''}
+      ${info && (kind === 'interlude' || kind === 'mastered') ? `<button class="quiet" data-act="del-file" data-kind="${kind}">Delete</button>` : ''}
     </div>
     <div class="status" data-status="${kind}"></div>
   </div>`;
@@ -384,6 +385,8 @@ function wireSong(card) {
         confirmClick(b, 'Click again to delete', async () => { await api('/api/admin/songs', { action: 'delete-placeholder', id }); toast('Placeholder deleted'); loadSongs(); });
       } else if (act === 'del-sample') {
         confirmClick(b, 'Click again to remove', async () => { await api('/api/admin/songs', { action: 'delete-sample', id }); toast('Sample removed'); loadSongs(); });
+      } else if (act === 'del-file') {
+        confirmClick(b, 'Click again to delete', async () => { await api('/api/admin/songs', { action: 'delete-file', id, kind }); previews.delete(id); toast('File deleted'); loadSongs(); });
       } else if (act === 'play') {
         const { url } = await api('/api/admin/songs', { action: 'file-url', id, kind });
         playInCard(card, kind, url);

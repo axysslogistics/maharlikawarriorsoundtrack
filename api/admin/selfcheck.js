@@ -52,6 +52,7 @@ export const POST = adminPost(async (request) => {
     ['Get an upload link', '/api/admin/songs', 'POST', songs.POST, { action: 'upload-url', id: sid, kind: 'mastered' }],
     ['Get a private file link', '/api/admin/songs', 'POST', songs.POST, { action: 'file-url', id: sid, kind: 'mastered' }],
     ['Delete a sample', '/api/admin/songs', 'POST', songs.POST, { action: 'delete-sample', id: sid }],
+    ['Delete a private song file', '/api/admin/songs', 'POST', songs.POST, { action: 'delete-file', id: sid, kind: 'interlude' }],
     ['Album zip plan', '/api/admin/songs', 'POST', songs.POST, { action: 'album-plan' }],
     ['Sales and revenue', '/api/admin/sales', 'GET', sales.GET],
     ['Create a test purchase', '/api/admin/sales', 'POST', sales.POST, { action: 'test-purchase', cart: ['album'], email: 'x@example.com' }],

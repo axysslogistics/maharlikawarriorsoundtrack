@@ -151,6 +151,28 @@ export const POST = adminPost(async (request) => {
       await deleteObject(s.sample_key);
       return json({ ok: true });
     }
+    case 'delete-file': {
+      // Removes an uploaded interlude or mastered file (for example a test upload).
+      // Refused once real customers have bought the song: replace the file instead, so their downloads keep working.
+      const s = await getSong(b.id);
+      if (b.kind !== 'interlude' && b.kind !== 'mastered') throw new HttpError(400, 'Unknown file type.');
+      const key = s[COL[b.kind]];
+      if (!key) return json({ ok: true });
+      const bought = await one(
+        `SELECT count(*)::int AS n FROM order_songs os JOIN orders o ON o.id = os.order_id
+          WHERE os.song_id = $1 AND o.status = 'paid' AND NOT o.is_test`,
+        [s.id],
+      );
+      if (bought.n > 0) {
+        throw new HttpError(409, 'Customers have bought this song, so this file cannot be deleted. Use Replace… to upload a new version instead.');
+      }
+      await q(
+        `UPDATE songs SET ${b.kind}_key = NULL, ${b.kind}_name = NULL, ${b.kind}_size = NULL, ${b.kind}_at = NULL, updated_at = now() WHERE id = $1`,
+        [s.id],
+      );
+      await deleteObject(key);
+      return json({ ok: true });
+    }
     case 'file-url': {
       // Lets the admin page play a file or load the mastered song to cut a sample.
       const s = await getSong(b.id);

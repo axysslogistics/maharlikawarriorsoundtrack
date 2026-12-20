@@ -81,7 +81,7 @@ const ownerCalls = [
   ['GET', '/api/admin/app'], ['GET', '/api/admin/songs'], ['GET', '/api/admin/sales'], ['GET', '/api/admin/users'],
   ['POST', '/api/admin/songs', { action: 'create' }], ['POST', '/api/admin/songs', { action: 'update', id: 1, title: 'X' }],
   ['POST', '/api/admin/songs', { action: 'upload-url', id: 1, kind: 'mastered' }], ['POST', '/api/admin/songs', { action: 'file-url', id: 1, kind: 'placeholder' }],
-  ['POST', '/api/admin/songs', { action: 'remove', id: 1 }], ['POST', '/api/admin/sales', { action: 'test-purchase', cart: ['t1'], email: 'a@b.co' }],
+  ['POST', '/api/admin/songs', { action: 'remove', id: 1 }], ['POST', '/api/admin/songs', { action: 'delete-file', id: 1, kind: 'mastered' }], ['POST', '/api/admin/sales', { action: 'test-purchase', cart: ['t1'], email: 'a@b.co' }],
   ['POST', '/api/admin/sales', { action: 'clear-tests' }], ['POST', '/api/admin/users', { action: 'create', name: 'a', username: 'abc', password: 'xxxxxxxxxxxx' }],
   ['POST', '/api/admin/users', { action: 'delete', id: 1 }], ['POST', '/api/admin/selfcheck', {}],
 ];
@@ -237,6 +237,17 @@ await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'delete-
 check('Deleting the only clip hides the slot again', !(await call('GET', '/api/catalog')).json.songs.some((s) => s.title === 'Brand New Song'));
 const ns = await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'create' } });
 check('Add a new slot (hidden until it has a clip)', ns.status === 200 && !(await call('GET', '/api/catalog')).json.songs.some((s) => s.title === 'New song'));
+check('Viewer cannot delete a private file', (await call('POST', '/api/admin/songs', { cookie: viewer, body: { action: 'delete-file', id: 1, kind: 'mastered' } })).status === 403);
+const df1 = await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'delete-file', id: 1, kind: 'mastered' } });
+check('A file customers bought cannot be deleted (replace only)', df1.status === 409 && (await one(`SELECT mastered_key FROM songs WHERE id = 1`)).mastered_key !== null, df1.status);
+await upload(admin, 14, 'mastered');
+await upload(admin, 14, 'interlude');
+const k14 = await one(`SELECT mastered_key, interlude_key FROM songs WHERE id = 14`);
+const df2 = await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'delete-file', id: 14, kind: 'mastered' } });
+const df3 = await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'delete-file', id: 14, kind: 'interlude' } });
+const a14 = await one(`SELECT mastered_key, mastered_name, interlude_key FROM songs WHERE id = 14`);
+check('A test upload nobody bought can be deleted', df2.status === 200 && df3.status === 200 && !a14.mastered_key && !a14.mastered_name && !a14.interlude_key && k14.mastered_key && k14.interlude_key);
+check('Deleting a placeholder or sample is not allowed through delete-file', (await call('POST', '/api/admin/songs', { cookie: admin, body: { action: 'delete-file', id: 2, kind: 'placeholder' } })).status === 400);
 
 // ---------- deactivate / delete viewer ----------
 await call('POST', '/api/admin/users', { cookie: admin, body: { action: 'set-active', id: 1, active: false } });
