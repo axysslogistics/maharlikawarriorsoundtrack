@@ -1,5 +1,6 @@
 // Automated tests. Run with:  npm test
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 import { setup, makeCaller, cookieFrom } from './harness.mjs';
 import { render as renderPages } from '../scripts/build-ui.mjs';
@@ -291,6 +292,119 @@ await call('POST', '/api/auth/login', { body: { username: 'owner', password: 'an
   check('Delete all test purchases', before > 0 && cl.json.removed === before && (await one(`SELECT count(*)::int n FROM orders WHERE is_test`)).n === 0);
   check('Real orders are kept', (await one(`SELECT count(*)::int n FROM orders WHERE NOT is_test AND status='paid'`)).n === 1);
 });
+
+// ---------- 15-minute inactivity sign-out ----------
+{
+  const PW = 'another-password-123';
+  const ADMIN_SRC = readFileSync(new URL('../lib/ui/admin.html', import.meta.url), 'utf8');
+  const VIEWER_SRC = readFileSync(new URL('../lib/ui/viewer.html', import.meta.url), 'utf8');
+  const signIn = async (username = 'owner', password = PW) => cookieFrom(await call('POST', '/api/auth/login', { body: { username, password } }));
+  const age = (login, minutes) => q(`UPDATE login_state SET last_active = now() - ($2 || ' minutes')::interval WHERE login = $1`, [login, String(minutes)]);
+  const ok = async (cookie) => (await call('GET', '/api/admin/songs', { cookie })).status === 200;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  // A browser tab running the real session-guard.js from the admin and viewer pages, with a fake clock.
+  const guardSrc = readFileSync(new URL('../lib/ui/session-guard.js', import.meta.url), 'utf8');
+  function openTab(cookie, isBusy = () => false) {
+    const tab = { timers: [], listeners: {}, wentTo: null, inflight: 0 };
+    const ctx = {
+      window: { addEventListener: (type, fn) => { (tab.listeners[type] ||= []).push(fn); } },
+      document: { addEventListener() {}, visibilityState: 'visible' },
+      location: { replace: (u) => { tab.wentTo = u; } },
+      setTimeout: (fn, ms) => { tab.timers.push({ fn, ms }); return tab.timers.length; },
+      clearTimeout: () => { tab.timers = []; },
+      fetch: async (path, opt) => {
+        tab.inflight++;
+        try {
+          const r = await call(opt.method, path, { cookie, body: JSON.parse(opt.body) });
+          tab.last = r.json;
+          return { status: r.status, ok: r.status < 300, json: async () => r.json };
+        } finally { tab.inflight--; }
+      },
+      isBusy, Date, Math, Number, Boolean, JSON, Promise,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(guardSrc + '\nstartSessionGuard(isBusy);', ctx);
+    tab.settle = async () => { for (let i = 0; i < 200 && (tab.inflight || (!tab.timers.length && !tab.wentTo)); i++) await wait(10); await wait(5); };
+    tab.click = () => (tab.listeners.pointerdown || []).forEach((f) => f());
+    tab.tick = async () => { const next = tab.timers.shift(); tab.timers = []; if (next) await next.fn(); await tab.settle(); };
+    return tab;
+  }
+
+  // Two devices signed in to the owner login, each with an open tab.
+  const dev1 = await signIn(); const dev2 = await signIn();
+  const tab1 = openTab(dev1), tab2 = openTab(dev2);
+  await tab1.settle(); await tab2.settle();
+  check('Both devices are signed in and their tabs keep checking', !tab1.wentTo && !tab2.wentTo && tab1.timers.length && tab2.timers.length && (await ok(dev1)) && (await ok(dev2)));
+  await age('admin', 14);
+  tab1.click(); await tab1.tick();
+  check('A click in one tab is reported to the server and resets the 15 minutes', tab1.last && tab1.last.idleLeftSec > 880, tab1.last && tab1.last.idleLeftSec);
+  await tab2.tick();
+  check('Activity in one tab keeps the other device signed in', !tab2.wentTo && (await ok(dev2)) && tab2.last.idleLeftSec > 880);
+  await age('admin', 14);
+  const bg = await call('POST', '/api/auth/session', { cookie: dev2, body: { activity: false } });
+  check('Background checks without clicks do not keep a login signed in', bg.status === 200 && bg.json.idleLeftSec <= 61, bg.json.idleLeftSec);
+  const sneaky = await call('POST', '/api/auth/session', { cookie: dev2, body: { activity: true, idleSec: 99999 } });
+  check('A page cannot push the clock back or claim more than a minute of past activity', sneaky.status === 200 && sneaky.json.idleLeftSec >= 840 && sneaky.json.idleLeftSec <= 841, sneaky.json.idleLeftSec);
+  await age('admin', 16);
+  await tab1.tick(); await tab2.tick();
+  check('After 15 minutes idle, every tab on every device goes to the sign-in page by itself', tab1.wentTo === '/admin?signedout=idle' && tab2.wentTo === '/admin?signedout=idle', [tab1.wentTo, tab2.wentTo].join(' '));
+  const old = await call('GET', '/api/admin/songs', { cookie: dev1 });
+  check('After the limit the server refuses the old session, with the inactivity message', old.status === 401 && old.json.reason === 'idle' && old.json.error === 'You were signed out after 15 minutes of inactivity.', old.text);
+  check('The other device is refused too', (await call('GET', '/api/admin/sales', { cookie: dev2 })).status === 401);
+  const meIdle = await call('GET', '/api/auth/me', { cookie: dev1 });
+  check('The sign-in page learns it was an inactivity sign-out', meIdle.status === 401 && meIdle.json.reason === 'idle');
+  check('The sign-in page shows the inactivity message', /signedout'\) === 'idle'/.test(readFileSync(new URL('../public/admin.html', import.meta.url), 'utf8')) && readFileSync(new URL('../public/admin.html', import.meta.url), 'utf8').includes("'You were signed out after 15 minutes of inactivity.'"));
+  const dev3 = await signIn();
+  check('Signing in again does not bring a saved old cookie back to life', (await ok(dev3)) && !(await ok(dev1)) && !(await ok(dev2)));
+  await age('admin', 16);
+  check('A saved cookie is refused once the limit passes even if no page ever checked', !(await ok(dev3)));
+
+  // A long upload: no clicks for 28 minutes, but the upload is still running.
+  const up4 = await signIn();
+  let uploading = true;
+  const tabU = openTab(up4, () => uploading);
+  await tabU.settle();
+  const u = await call('POST', '/api/admin/songs', { cookie: up4, body: { action: 'upload-url', id: 14, kind: 'mastered' } });
+  await age('admin', 14); await tabU.tick();
+  await age('admin', 14); await tabU.tick();
+  fakeUpload(u.json.key);
+  const done = await call('POST', '/api/admin/songs', { cookie: up4, body: { action: 'upload-done', id: 14, kind: 'mastered', key: u.json.key, name: 'long.mp3' } });
+  check('A running upload is not cut off (28 minutes without a click)', !tabU.wentTo && done.status === 200, done.status);
+  uploading = false;
+  check('Sample making and the album zip also count as activity on the admin page', /busy\.add\('gen' \+ s\.id\)/.test(ADMIN_SRC) && /busy\.add\('zip'\)/.test(ADMIN_SRC) && /startSessionGuard\(\(\) => busy\.size > 0\)/.test(ADMIN_SRC));
+  await call('POST', '/api/admin/songs', { cookie: up4, body: { action: 'delete-file', id: 14, kind: 'mastered' } });
+
+  // Log out ends every session of that login.
+  const l1 = await signIn(); const l2 = await signIn();
+  const vpw = crypto.randomBytes(9).toString('base64url') + 'Aa1';
+  await call('POST', '/api/admin/users', { cookie: l1, body: { action: 'create', name: 'Sam Viewer', username: 'sam', password: vpw } });
+  const v1 = await signIn('sam', vpw); const v2 = await signIn('sam', vpw);
+  const tabL2 = openTab(l2); await tabL2.settle();
+  const lo = await call('POST', '/api/auth/logout', { cookie: l1, body: {} });
+  await tabL2.tick();
+  check('Log out signs the owner out on every device and tab', lo.status === 200 && !(await ok(l1)) && !(await ok(l2)) && tabL2.wentTo === '/admin', tabL2.wentTo);
+  check('After Log out the sign-in page does not show the inactivity message', tabL2.wentTo === '/admin');
+  check('Owner Log out does not sign out viewers', (await call('GET', '/api/viewer/sales', { cookie: v1 })).status === 200);
+  check('Admin and viewer pages run the session guard and Log out uses it', ADMIN_SRC.includes("guard.leave('logout')") && VIEWER_SRC.includes("guard.leave('logout')") && VIEWER_SRC.includes('startSessionGuard('));
+  await call('POST', '/api/auth/logout', { cookie: v1, body: {} });
+  check('Viewer Log out ends that viewer on every device', (await call('GET', '/api/viewer/sales', { cookie: v2 })).status === 401);
+  await age('viewer:' + (await one(`SELECT id FROM viewers WHERE username = 'sam'`)).id, 0);
+  const v3 = await signIn('sam', vpw); const v4 = await signIn('sam', vpw);
+  const l3 = await signIn();
+  const vid = (await one(`SELECT id FROM viewers WHERE username = 'sam'`)).id;
+  await call('POST', '/api/admin/users', { cookie: l3, body: { action: 'set-active', id: vid, active: false } });
+  check('Turning a viewer off signs them out everywhere at once', (await call('GET', '/api/viewer/sales', { cookie: v3 })).status === 401 && (await call('GET', '/api/viewer/sales', { cookie: v4 })).status === 401);
+  await call('POST', '/api/admin/users', { cookie: l3, body: { action: 'set-active', id: vid, active: true } });
+  const v5 = await signIn('sam', vpw);
+  await age('viewer:' + vid, 16);
+  const vi = await call('GET', '/api/viewer/sales', { cookie: v5 });
+  check('Viewer logins are signed out after 15 minutes idle too', vi.status === 401 && vi.json.reason === 'idle');
+  const v7 = await signIn('sam', vpw);
+  await call('POST', '/api/admin/users', { cookie: l3, body: { action: 'delete', id: vid } });
+  check('Deleting a viewer signs them out everywhere at once', (await call('GET', '/api/viewer/sales', { cookie: v7 })).status === 401);
+  const v6login = await call('POST', '/api/auth/login', { body: { username: 'owner', password: PW } });
+  check('Owner can sign in again after everything', v6login.status === 200);
+}
 
 console.log(results.join('\n'));
 console.log(`\n${passed} passed, ${failed} failed`);

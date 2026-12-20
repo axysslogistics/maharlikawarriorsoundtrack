@@ -1,7 +1,8 @@
 // Master admin only: security self-check against the real deployed server code.
 // Creates a temporary viewer account + session, tries every owner action with it and with
 // no login at all, checks the viewer gets only the read-only sales page (same numbers as the
-// owner, no buyer details, no edit controls), checks that private files
+// owner, no buyer details, no edit controls), checks the 15-minute inactivity sign-out and that
+// Log out ends every device, checks that private files
 // cannot be fetched without a signed link or a paid purchase, then deletes everything it made.
 import crypto from 'node:crypto';
 import { adminPost } from '../../lib/route.js';
@@ -21,6 +22,9 @@ import { salesSummary } from '../../lib/sales.js';
 import * as catalog from '../catalog.js';
 import * as purchaseView from '../purchase/view.js';
 import * as purchaseLink from '../purchase/link.js';
+import * as authSession from '../auth/session.js';
+import * as authLogout from '../auth/logout.js';
+import * as authMe from '../auth/me.js';
 
 export const POST = adminPost(async (request) => {
   const origin = originOf(request);
@@ -78,6 +82,7 @@ export const POST = adminPost(async (request) => {
     [uname, await hashPassword(crypto.randomBytes(24).toString('hex'))],
   );
   const viewerToken = await createTemporarySession('viewer', v.id);
+  const temp = [];
   let pendingOrderId = null;
 
   try {
@@ -120,6 +125,37 @@ export const POST = adminPost(async (request) => {
     add('Logged-out visitor blocked: viewer sales numbers', rvn.status === 401, `server answered ${rvn.status}`);
     const rvp = await viewerApp.GET(mk('/api/viewer/app', 'GET', null));
     add('Logged-out visitor blocked: viewer page', rvp.status === 401, `server answered ${rvp.status}`);
+
+    // 15-minute inactivity sign-out, tested on the temporary viewer's login (clock moved back in the database).
+    const vlogin = `viewer:${v.id}`;
+    const ageLogin = (min) => q(`UPDATE login_state SET last_active = now() - ($2 || ' minutes')::interval WHERE login = $1`, [vlogin, String(min)]);
+    const canRead = async (tok) => (await viewerSales.GET(mk('/api/viewer/sales', 'GET', tok))).status === 200;
+    const tabB = await createTemporarySession('viewer', v.id);
+    temp.push(tabB);
+    await ageLogin(14);
+    const ping = await authSession.POST(mk('/api/auth/session', 'POST', viewerToken, { activity: true, idleSec: 0 }));
+    const pingData = ping.status === 200 ? await ping.json() : {};
+    add('Activity in one tab resets the 15 minutes for the whole login', ping.status === 200 && pingData.idleLeftSec > 880, `seconds left: ${pingData.idleLeftSec}`);
+    add('Activity in one tab keeps another device signed in', await canRead(tabB), '');
+    await ageLogin(14);
+    const quiet = await authSession.POST(mk('/api/auth/session', 'POST', tabB, { activity: false }));
+    const quietData = quiet.status === 200 ? await quiet.json() : {};
+    add('Background checks without clicks do not extend the time', quiet.status === 200 && quietData.idleLeftSec <= 61, `seconds left: ${quietData.idleLeftSec}`);
+    await ageLogin(16);
+    const idleR = await viewerSales.GET(mk('/api/viewer/sales', 'GET', viewerToken));
+    const idleD = await idleR.json().catch(() => ({}));
+    add('After 15 minutes idle the server refuses the session', idleR.status === 401 && idleD.reason === 'idle', `server answered ${idleR.status}`);
+    add('Every other device of that login is signed out at the same time', !(await canRead(tabB)), '');
+    const me = await authMe.GET(mk('/api/auth/me', 'GET', tabB));
+    const meD = await me.json().catch(() => ({}));
+    add('The sign-in page is told to show the inactivity message', me.status === 401 && meD.reason === 'idle', '');
+    const tabC = await createTemporarySession('viewer', v.id);
+    temp.push(tabC);
+    add('Signing in again does not revive a saved old cookie', (await canRead(tabC)) && !(await canRead(viewerToken)) && !(await canRead(tabB)), '');
+    const tabD = await createTemporarySession('viewer', v.id);
+    temp.push(tabD);
+    const lo = await authLogout.POST(mk('/api/auth/logout', 'POST', tabC, {}));
+    add('Log out ends the login on every device and tab', lo.status === 200 && !(await canRead(tabC)) && !(await canRead(tabD)), '');
 
     // Public catalog never exposes private files.
     const rcat = await catalog.GET(mk('/api/catalog', 'GET', null));
@@ -164,6 +200,8 @@ export const POST = adminPost(async (request) => {
   } finally {
     if (pendingOrderId) await q(`DELETE FROM orders WHERE id = $1`, [pendingOrderId]);
     await deleteSessionToken(viewerToken);
+    for (const tok of temp) await deleteSessionToken(tok);
+    await q(`DELETE FROM login_state WHERE login = $1`, [`viewer:${v.id}`]);
     await q(`DELETE FROM viewers WHERE id = $1`, [v.id]);
   }
 

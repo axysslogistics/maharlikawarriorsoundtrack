@@ -2,7 +2,7 @@
 import { adminGet, adminPost } from '../../lib/route.js';
 import { json, readJson, HttpError, str, int } from '../../lib/http.js';
 import { q, one } from '../../lib/db.js';
-import { hashPassword, isAdminUsername } from '../../lib/auth.js';
+import { hashPassword, isAdminUsername, endViewerLogins } from '../../lib/auth.js';
 
 function checkPassword(p) {
   if (typeof p !== 'string' || p.length < 10 || p.length > 200) {
@@ -40,7 +40,7 @@ export const POST = adminPost(async (request) => {
       const active = b.active === true;
       const r = await q(`UPDATE viewers SET active = $2 WHERE id = $1 RETURNING id`, [id, active]);
       if (!r.length) throw new HttpError(404, 'User not found.');
-      if (!active) await q(`DELETE FROM sessions WHERE viewer_id = $1`, [id]);
+      if (!active) { await endViewerLogins(id, 'off'); await q(`DELETE FROM sessions WHERE viewer_id = $1`, [id]); }
       return json({ ok: true });
     }
     case 'reset-password': {
@@ -48,10 +48,12 @@ export const POST = adminPost(async (request) => {
       const hash = await hashPassword(checkPassword(b.password));
       const r = await q(`UPDATE viewers SET pass_hash = $2 WHERE id = $1 RETURNING id`, [id, hash]);
       if (!r.length) throw new HttpError(404, 'User not found.');
+      await endViewerLogins(id, 'off');
       await q(`DELETE FROM sessions WHERE viewer_id = $1`, [id]);
       return json({ ok: true });
     }
     case 'delete': {
+      await endViewerLogins(int(b.id), 'off');
       const r = await q(`DELETE FROM viewers WHERE id = $1 RETURNING id`, [int(b.id)]);
       if (!r.length) throw new HttpError(404, 'User not found.');
       return json({ ok: true });

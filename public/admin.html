@@ -37,10 +37,17 @@ button[disabled]{opacity:.6;cursor:wait}
     const html = await r.text();
     document.open(); document.write(html); document.close();
   }
+  // Shown after the 15-minute inactivity sign-out.
+  const IDLE_MSG = 'You were signed out after 15 minutes of inactivity.';
+  let idle = new URLSearchParams(location.search).get('signedout') === 'idle';
+  if (location.search) history.replaceState(null, '', location.pathname);
   try {
     const me = await fetch('/api/auth/me', { credentials: 'same-origin' });
     if (me.ok) { const d = await me.json(); return loadApp(d.role); }
+    const d = await me.json().catch(() => ({}));
+    if (d.reason === 'idle') idle = true;
   } catch (e) {}
+  if (idle) msg.textContent = IDLE_MSG;
   f.hidden = false;
   document.getElementById('u').focus();
   f.addEventListener('submit', async (e) => {

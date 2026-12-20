@@ -17,6 +17,7 @@ export const ROUTES = {
   '/api/auth/login': '../api/auth/login.js',
   '/api/auth/logout': '../api/auth/logout.js',
   '/api/auth/me': '../api/auth/me.js',
+  '/api/auth/session': '../api/auth/session.js',
   '/api/admin/app': '../api/admin/app.js',
   '/api/admin/songs': '../api/admin/songs.js',
   '/api/admin/sales': '../api/admin/sales.js',

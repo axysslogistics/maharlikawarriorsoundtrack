@@ -106,11 +106,14 @@ const mb = (b) => (b / 1e6).toFixed(1) + ' MB';
 const when = (d) => d ? new Date(d).toLocaleString() : 'never';
 const toast = (m, err) => { const t = $('#toast'); t.textContent = m; t.className = err ? 'err' : ''; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); };
 
+/*@include session-guard.js*/
+let guard = null; // started below, once the busy list exists
+
 async function api(path, body) {
   const opt = { credentials: 'same-origin', headers: {} };
   if (body !== undefined) { opt.method = 'POST'; opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
   const r = await fetch(path, opt);
-  if (r.status === 401) { location.href = '/admin'; throw new Error('Please log in again.'); }
+  if (r.status === 401) { const d = await r.json().catch(() => ({})); if (guard) guard.leave(d.reason); else location.replace('/admin'); throw new Error('Please log in again.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d.error || ('Error ' + r.status));
   return d;
@@ -131,9 +134,11 @@ document.querySelectorAll('nav button').forEach((b) => b.onclick = () => {
   for (const k in tabs) $('#tab-' + k).hidden = k !== b.dataset.tab;
   tabs[b.dataset.tab]();
 });
-$('#logout').onclick = async () => { await api('/api/auth/logout', {}).catch(() => {}); location.href = '/admin'; };
+// Log out signs this login out on every device and tab.
+$('#logout').onclick = async () => { await api('/api/auth/logout', {}).catch(() => {}); if (guard) guard.leave('logout'); else location.replace('/admin'); };
 window.addEventListener('beforeunload', (e) => { if (busy.size) { e.preventDefault(); e.returnValue = ''; } });
-const busy = new Set();
+const busy = new Set(); // uploads, sample making and album zip building in progress (count as activity)
+guard = startSessionGuard(() => busy.size > 0);
 
 /* ---------- audio helpers: decode, cut, encode MP3 in a background worker ---------- */
 const WORKER_SRC = `
@@ -450,6 +455,7 @@ async function generate(card, s, status) {
   if (!Number.isFinite(start) || start < 0) throw new Error('Enter the start like 1:05 (minutes:seconds).');
   if (!(len >= 5 && len <= 180)) throw new Error('Length must be between 5 and 180 seconds.');
   const btn = card.querySelector('[data-act=gen]'); btn.disabled = true;
+  busy.add('gen' + s.id);
   try {
     let buf = decoded.get(s.id);
     if (!buf) {
@@ -469,7 +475,7 @@ async function generate(card, s, status) {
     if (Math.round(s.sampleLength) !== Math.round(len)) api('/api/admin/songs', { action: 'update', id: s.id, sampleLength: len }).catch(() => {});
     showPreview(card, s.id, p);
     status('sample', 'Preview ready. Listen, adjust and regenerate, or save it.', 'good');
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; busy.delete('gen' + s.id); }
 }
 
 function showPreview(card, id, p) {
@@ -646,7 +652,7 @@ function showSecurity() {
   if (el.dataset.ready) return;
   el.dataset.ready = '1';
   el.innerHTML = `<div class="panel"><h2>Security check</h2>
-    <p class="small muted" style="margin-top:0">Runs on the live server: makes a temporary viewer account, tries every owner page and action with it and while logged out, checks the viewer gets only the read-only sales page (no buyer details or edit controls), and checks private song files cannot be downloaded without a paid purchase. Everything it creates is deleted afterwards.</p>
+    <p class="small muted" style="margin-top:0">Runs on the live server: makes a temporary viewer account, tries every owner page and action with it and while logged out, checks the viewer gets only the read-only sales page (no buyer details or edit controls), checks the 15-minute inactivity sign-out and that Log out ends every device, and checks private song files cannot be downloaded without a paid purchase. Everything it creates is deleted afterwards.</p>
     <button class="primary" id="runCheck">Run security check</button> <span class="status" id="scStatus"></span></div>
     <div id="scResults"></div>`;
   $('#runCheck').onclick = async () => {
