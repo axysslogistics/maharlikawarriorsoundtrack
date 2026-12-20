@@ -35,6 +35,42 @@ async function upload(cookie, id, kind, extra = {}) {
 // ---------- pages bundle ----------
 check('lib/ui/pages.js is up to date with lib/ui/*.html', readFileSync(new URL('../lib/ui/pages.js', import.meta.url), 'utf8') === renderPages());
 
+// ---------- show/hide password (eye icon) ----------
+{
+  const src = readFileSync(new URL('../public/js/pw-toggle.js', import.meta.url), 'utf8');
+  const signin = readFileSync(new URL('../public/admin.html', import.meta.url), 'utf8');
+  const adminUi = readFileSync(new URL('../lib/ui/admin.html', import.meta.url), 'utf8');
+  check('Sign-in page has an eye button inside the password box', /<span class="pw"[^>]*><input id="p"[^>]*type="password"[^>]*><button type="button" data-pw-toggle aria-controls="p" aria-label="Show password" aria-pressed="false"><\/button><\/span>/.test(signin) && signin.includes('<script src="/js/pw-toggle.js"></script>'));
+  check('Users tab: "Add a viewer" and "New password" boxes have the eye button', adminUi.includes('aria-controls="pw-new"') && adminUi.includes('aria-controls="pw-reset-${u.id}"') && adminUi.includes('<script src="/js/pw-toggle.js"></script>') && adminUi.includes('window.pwToggle.init(el)'));
+  check('Showing a password never saves, logs, sends or puts it in the address', !/localStorage|sessionStorage|indexedDB|cookie|fetch|XMLHttpRequest|sendBeacon|console\.|location|history|\.value/.test(src));
+  // Run the real script against a tiny fake page.
+  const mk = (tag, attrs = {}) => {
+    const el = { tagName: tag, attrs: { ...attrs }, type: attrs.type || '', innerHTML: '', title: '', focused: 0,
+      getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; }, setAttribute(n, v) { this.attrs[n] = String(v); if (n === 'type') this.type = v; },
+      focus() { this.focused++; }, closest(sel) { return sel === '[data-pw-toggle]' && 'data-pw-toggle' in this.attrs ? this : null; } };
+    return el;
+  };
+  const input = mk('input', { id: 'p', type: 'password' });
+  const btn = mk('button', { 'data-pw-toggle': '', 'aria-controls': 'p' });
+  const listeners = {};
+  const doc = { readyState: 'complete', getElementById: (id) => (id === 'p' ? input : null), querySelectorAll: () => [btn],
+    addEventListener: (type, fn) => { (listeners[type] ||= []).push(fn); } };
+  const ctx = { document: doc, window: {} };
+  vm.createContext(ctx);
+  vm.runInContext(src, ctx);
+  const click = (target) => listeners.click.forEach((f) => f({ target, preventDefault() {} }));
+  check('Eye button starts hidden with the label "Show password"', input.type === 'password' && btn.getAttribute('aria-label') === 'Show password' && btn.getAttribute('aria-pressed') === 'false' && btn.type === 'button' && btn.innerHTML.includes('<svg'));
+  click(btn);
+  check('Clicking the eye shows the password as plain text ("Hide password")', input.type === 'text' && btn.getAttribute('aria-label') === 'Hide password' && btn.getAttribute('aria-pressed') === 'true' && input.focused === 1);
+  check('While shown, the browser is told not to spell-check or autocorrect it', input.getAttribute('spellcheck') === 'false' && input.getAttribute('autocorrect') === 'off' && input.getAttribute('autocapitalize') === 'none');
+  click(btn);
+  check('Clicking it again hides it', input.type === 'password' && btn.getAttribute('aria-label') === 'Show password');
+  click(btn);
+  listeners.submit.forEach((f) => f({ target: { querySelectorAll: () => (btn.getAttribute('aria-pressed') === 'true' ? [btn] : []) } }));
+  check('Sending the form hides the password again first', input.type === 'password');
+  check('It is a real button (works with Enter/Space and taps) and is big enough to tap', btn.type === 'button' && /\.pw button\{[^}]*width:44px;height:44px/.test(signin) && /\.pw button\{[^}]*width:40px;height:40px/.test(adminUi));
+}
+
 // ---------- seed & public catalog ----------
 const slots = await q(`SELECT * FROM songs ORDER BY id`);
 check('17 song slots created', slots.length === 17, slots.length);

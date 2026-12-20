@@ -18,16 +18,22 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-o
 button{font:600 16px Inter,system-ui,sans-serif;min-height:44px;border:0;border-radius:999px;background:var(--fire);color:#fff;cursor:pointer}
 button[disabled]{opacity:.6;cursor:wait}
 #msg{min-height:1.5em;color:#ff9b7a;font-size:14px;margin:0}
+.pw{position:relative;display:block}
+.pw input{width:100%;padding-right:52px}
+.pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:0;padding:0;border-radius:10px;background:transparent;color:var(--mute);display:grid;place-items:center}
+.pw button:hover{color:var(--ink)}
 </style>
 </head>
 <body>
 <form id="f" hidden>
   <h1>Sign in</h1>
   <label>Username<input id="u" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-  <label>Password<input id="p" name="password" type="password" autocomplete="current-password" required></label>
+  <label for="p">Password</label>
+  <span class="pw" style="margin-top:-8px"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required><button type="button" data-pw-toggle aria-controls="p" aria-label="Show password" aria-pressed="false"></button></span>
   <button id="go">Sign in</button>
   <p id="msg" role="alert"></p>
 </form>
+<script src="/js/pw-toggle.js"></script>
 <script>
 (async () => {
   const f = document.getElementById('f'), msg = document.getElementById('msg'), go = document.getElementById('go');
